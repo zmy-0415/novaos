@@ -1,0 +1,84 @@
+/* 应用样式：editor —— 由 kernel/appstyle 随模块注入 */
+/* ---------------- 文本编辑器 ---------------- */
+.ed-toolbar {
+  display: flex; align-items: center; gap: 4px;
+  padding: 6px 8px; border-bottom: 1px solid var(--stroke); background: var(--bg-card);
+}
+.ed-btn {
+  height: 30px; min-width: 32px; padding: 0 8px;
+  border: none; background: none; color: var(--text-2);
+  border-radius: 6px; cursor: pointer; font-size: 12.5px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+}
+.ed-btn:hover { background: var(--bg-card-hover); color: var(--text); }
+.ed-find {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: var(--bg-card); border-bottom: 1px solid var(--stroke);
+}
+.ed-find .input { height: 28px; }
+.ed-body { flex: 1; display: flex; min-height: 0; position: relative; }
+.ed-gutter {
+  width: 46px; flex: none; text-align: right; padding: 10px 8px;
+  color: var(--text-3); font-size: 12.5px; line-height: 21px;
+  background: var(--bg-card); border-right: 1px solid var(--stroke);
+  overflow: hidden; user-select: none;
+}
+.ed-area {
+  flex: 1; border: none; outline: none; resize: none;
+  background: var(--bg-window-solid); color: var(--text);
+  padding: 10px 12px; font-size: 13.5px; line-height: 21px; white-space: pre; tab-size: 4;
+}
+.ed-status {
+  display: flex; align-items: center; gap: 16px;
+  padding: 4px 12px; border-top: 1px solid var(--stroke);
+  font-size: 11.5px; color: var(--text-3); background: var(--bg-card);
+}
+.ed-path { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-pick { max-height: 320px; overflow-y: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
+.ed-pick-item {
+  text-align: left; padding: 7px 10px; border: none; background: none;
+  border-radius: 6px; cursor: pointer; color: var(--text);
+}
+.ed-pick-item:hover { background: var(--bg-card-hover); }
+.ed-pick-name { font-size: 13px; }
+.ed-pick-path { font-size: 11px; }
+
+/* ---- 编辑器语法高亮层 ---- */
+.ed-hl {
+  position: absolute; top: 0; bottom: 0; left: 46px; right: 0;
+  margin: 0; overflow: hidden; pointer-events: none;
+  padding: 10px 12px; font-size: 13.5px; line-height: 21px; white-space: pre; tab-size: 4;
+  color: var(--text); z-index: 0;
+}
+.app-editor .ed-area {
+  position: relative; z-index: 1;
+  background: transparent; color: transparent; caret-color: var(--text);
+}
+.app-editor .ed-area::selection { background: rgba(96, 165, 250, .35); color: transparent; }
+.ed-lang { color: var(--accent); font-weight: 600; }
+.tok-cmt { color: var(--tok-cmt); font-style: italic; }
+.tok-str { color: var(--tok-str); }
+.tok-kw { color: var(--tok-kw); font-weight: 600; }
+.tok-num { color: var(--tok-num); }
+.tok-fn { color: var(--tok-fn); }
+.tok-key { color: var(--tok-key); }
+.tok-op { color: var(--tok-op); }
+.tok-tag { color: var(--tok-tag); }
+.tok-var { color: var(--tok-var); }
+.tok-strong { color: var(--tok-strong); font-weight: 700; }
+
+/* ---- 编辑器 AI：diff 确认卡 + 续写光标 ---- */
+.ed-diff {
+  max-height: 340px; overflow: auto; border: 1px solid var(--stroke);
+  border-radius: 8px; font-size: 12px; line-height: 1.55; padding: 6px 0;
+  background: var(--bg-card);
+}
+.ed-diff-row { display: flex; gap: 8px; padding: 0 10px; white-space: pre-wrap; word-break: break-all; }
+.ed-diff-sign { width: 14px; flex: none; text-align: center; opacity: .85; }
+.ed-diff-txt { flex: 1; min-width: 0; }
+.ed-diff-row.add { background: color-mix(in srgb, var(--ok) 16%, transparent); }
+.ed-diff-row.add .ed-diff-sign { color: var(--ok); font-weight: 700; }
+.ed-diff-row.del { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.ed-diff-row.del .ed-diff-sign { color: var(--danger); font-weight: 700; }
+.ed-diff-row.del .ed-diff-txt { color: var(--text-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+.ed-diff-row.ctx { color: var(--text-3); }

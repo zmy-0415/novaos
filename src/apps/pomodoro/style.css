@@ -1,0 +1,27 @@
+/* 应用样式：pomodoro —— 由 kernel/appstyle 随模块注入 */
+/* ---------------- 番茄钟 ---------------- */
+.app-pomodoro { display: flex; flex-direction: column; gap: 10px; padding: 14px; user-select: none; overflow-y: auto; }
+.pomo-tabs { display: flex; gap: 6px; }
+.pomo-tab {
+  flex: 1; padding: 7px 0; font-size: 12.5px; border: 1px solid var(--stroke);
+  background: var(--bg-card); color: var(--text-2); border-radius: 8px; cursor: pointer;
+}
+.pomo-tab:hover { color: var(--text); background: var(--bg-card-hover); }
+.pomo-tab.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.pomo-stage { text-align: center; padding: 6px 0 2px; }
+.pomo-time { font-size: 54px; font-weight: 700; letter-spacing: 2px; line-height: 1.2; }
+.pomo-time.pomo-running { color: var(--accent); }
+.pomo-bar { height: 6px; border-radius: 3px; background: var(--bg-input); margin: 12px auto 10px; width: 86%; overflow: hidden; }
+.pomo-bar-in { height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .25s linear; }
+.pomo-dots { display: flex; gap: 7px; justify-content: center; padding: 4px 0 2px; }
+.pomo-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bg-input); border: 1px solid var(--stroke); }
+.pomo-dot.done { background: var(--accent); }
+.pomo-ctl { display: flex; gap: 8px; justify-content: center; }
+.pomo-start { min-width: 88px; }
+.pomo-stats { text-align: center; }
+.pomo-adv { border-top: 1px solid var(--stroke); padding-top: 8px; font-size: 12.5px; }
+.pomo-adv summary { cursor: pointer; color: var(--text-2); user-select: none; }
+.pomo-settings { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; align-items: center; }
+.pomo-settings label { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); font-size: 12px; }
+.pomo-num { width: 58px; padding: 3px 6px; }
+.pomo-auto input { accent-color: var(--accent); }

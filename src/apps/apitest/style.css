@@ -1,0 +1,181 @@
+/* ============ 接口调试台（src/apps/apitest） ============ */
+/* 仅使用 theme.css 变量；类名 api- 前缀并限定在 .app-apitest 作用域内 */
+
+.app-apitest { user-select: none; overflow: hidden; }
+
+.app-apitest .api-layout {
+  display: grid; height: 100%;
+  grid-template-columns: 264px minmax(320px, 1fr) minmax(340px, 1.15fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0;
+}
+.app-apitest .api-toolbar {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-bottom: 1px solid var(--stroke);
+  background: var(--bg-card);
+}
+.app-apitest .api-toolbar .btn { padding: 5px 10px; font-size: 12.5px; }
+.app-apitest .api-hoststat { font-size: 11.5px; }
+
+/* 窄窗口降级：三栏 → 上下堆叠 */
+.app-apitest .api-layout.api-narrow {
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) minmax(160px, 38%);
+}
+.app-apitest .api-layout.api-narrow .api-resp { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--stroke); }
+
+/* ---------- 左栏 ---------- */
+.app-apitest .api-side {
+  display: flex; flex-direction: column; min-height: 0;
+  border-right: 1px solid var(--stroke); background: var(--bg-card);
+}
+.app-apitest .api-side-title {
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 10px 4px; font-size: 11.5px; font-weight: 600;
+  color: var(--text-3); letter-spacing: .4px; flex: none;
+}
+.app-apitest .api-scroll { overflow: auto; min-height: 0; }
+.app-apitest .api-tree { flex: 1 1 34%; border-bottom: 1px solid var(--stroke); }
+.app-apitest .api-envvars { flex: 0 1 auto; max-height: 260px; padding: 4px 8px 10px; }
+.app-apitest .api-histlist { flex: 1 1 26%; border-top: 1px solid var(--stroke); }
+.app-apitest .api-envsel { margin: 0 8px 6px; width: calc(100% - 16px); }
+
+.app-apitest .api-treenode {
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 12.5px;
+}
+.app-apitest .api-treenode:hover { background: var(--bg-card-hover); }
+.app-apitest .api-treenode.on { background: var(--bg-card-hover); outline: 1px solid var(--stroke-strong); }
+.app-apitest .api-collhead { font-weight: 600; }
+.app-apitest .api-req { padding-left: 22px; }
+.app-apitest .api-treelabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-apitest .api-twist { display: inline-flex; color: var(--text-3); flex: none; cursor: pointer; }
+.app-apitest .api-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 4px; flex: none;
+  color: var(--text-3); cursor: pointer;
+}
+.app-apitest .api-icon-btn:hover { background: var(--bg-card-hover); color: var(--text); }
+.app-apitest .api-ic { display: inline-flex; }
+
+/* 方法小标签 */
+.app-apitest .api-mtag {
+  flex: none; font-size: 10px; font-weight: 700; min-width: 34px; text-align: center;
+  padding: 1px 4px; border-radius: 4px; background: var(--bg-input); color: var(--text-2);
+  font-family: "Cascadia Mono", Consolas, monospace;
+}
+.app-apitest .api-m-get { color: var(--ok); }
+.app-apitest .api-m-post { color: var(--warn); }
+.app-apitest .api-m-put, .app-apitest .api-m-patch { color: var(--accent); }
+.app-apitest .api-m-delete { color: var(--danger); }
+
+/* 历史行 */
+.app-apitest .api-histrow {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 11.5px;
+}
+.app-apitest .api-histrow:hover { background: var(--bg-card-hover); }
+.app-apitest .api-hist-time { color: var(--text-3); flex: none; }
+.app-apitest .api-hist-url {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2);
+}
+.app-apitest .api-hist-ms { color: var(--text-3); flex: none; }
+
+/* ---------- 中栏：请求 ---------- */
+.app-apitest .api-center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.app-apitest .api-sendrow { display: flex; gap: 8px; padding: 10px; align-items: center; }
+.app-apitest .api-method { flex: none; width: 108px; font-weight: 600; }
+.app-apitest .api-url { flex: 1; }
+.app-apitest .api-send { flex: none; }
+.app-apitest .api-warn { padding: 0 12px 8px; }
+.app-apitest .api-miss { color: var(--danger); font-size: 12.5px; padding: 4px 0; word-break: break-all; }
+
+.app-apitest .api-tabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--stroke); flex: none; }
+.app-apitest .api-tab {
+  padding: 6px 12px; font-size: 12.5px; color: var(--text-3); cursor: pointer;
+  border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0;
+}
+.app-apitest .api-tab:hover { color: var(--text); }
+.app-apitest .api-tab.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.app-apitest .api-tabbody { flex: 1; padding: 10px; }
+
+/* 键值表 */
+.app-apitest .api-kvrow { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.app-apitest .api-kvrow .api-k { flex: 0 0 30%; }
+.app-apitest .api-kvrow .api-v { flex: 1; }
+.app-apitest .api-addrow { margin-top: 2px; padding: 4px 10px; font-size: 12px; }
+.app-apitest .api-ta {
+  flex: 1; min-height: 180px; margin-top: 8px; resize: none;
+  background: var(--bg-code); font-size: 12.5px; line-height: 1.55; white-space: pre;
+}
+.app-apitest .api-field { margin-bottom: 10px; }
+.app-apitest .api-export-title { padding-left: 0; }
+.app-apitest .api-export .api-pre { max-height: 160px; }
+.app-apitest .api-export-head { display: flex; align-items: center; margin-top: 8px; }
+
+/* ---------- 右栏：响应 ---------- */
+.app-apitest .api-resp {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  border-left: 1px solid var(--stroke); background: var(--bg-card);
+}
+.app-apitest .api-resp-stat { display: flex; align-items: center; gap: 8px; padding: 8px 10px; flex: none; flex-wrap: wrap; }
+.app-apitest .api-plain { font-size: 12px; color: var(--text-2); font-family: Consolas, monospace; }
+.app-apitest .api-resp-body { flex: 1; padding: 0 10px 10px; }
+.app-apitest .api-resp-note { padding: 4px 0; }
+
+.app-apitest .api-pill {
+  display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; font-family: Consolas, monospace;
+  border: 1px solid var(--stroke);
+}
+.app-apitest .api-st-ok { color: var(--ok); border-color: var(--ok); background: var(--bg-code-ok); }
+.app-apitest .api-st-redirect { color: var(--accent); border-color: var(--accent); }
+.app-apitest .api-st-client { color: var(--warn); border-color: var(--warn); }
+.app-apitest .api-st-server, .app-apitest .api-st-err { color: var(--danger); border-color: var(--danger); }
+
+.app-apitest .api-errbox {
+  border: 1px solid var(--danger); border-radius: var(--radius);
+  padding: 12px; font-size: 13px; line-height: 1.6;
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
+}
+.app-apitest .api-hdrbar { padding: 6px 0; align-items: center; }
+.app-apitest .api-filter { flex: 1; }
+
+.app-apitest .api-pre {
+  margin: 0; padding: 9px 11px; background: var(--bg-code);
+  border: 1px solid var(--stroke); border-radius: 8px;
+  font-size: 12.3px; line-height: 1.55; overflow: auto;
+  white-space: pre-wrap; word-break: break-all; user-select: text;
+}
+.app-apitest .api-textview { max-height: 100%; }
+.app-apitest .api-lrow { display: flex; gap: 10px; }
+.app-apitest .api-lineno { color: var(--text-3); min-width: 38px; text-align: right; user-select: none; flex: none; }
+.app-apitest .api-hit { background: var(--warn); color: var(--bg-window-solid); border-radius: 2px; }
+
+/* 响应头 */
+.app-apitest .api-hrow { display: flex; gap: 10px; padding: 3px 2px; border-bottom: 1px solid var(--stroke); font-size: 12.3px; }
+.app-apitest .api-hkey { color: var(--tok-key); flex: 0 0 34%; word-break: break-all; user-select: text; }
+.app-apitest .api-hval { color: var(--text-2); word-break: break-all; user-select: text; }
+
+/* JSON 树 */
+.app-apitest .api-jt { font-size: 12.5px; line-height: 1.7; user-select: text; }
+.app-apitest .api-jtchild { padding-left: 18px; }
+.app-apitest .api-jtrow { display: flex; align-items: baseline; gap: 2px; border-radius: 4px; }
+.app-apitest .api-jtrow:hover { background: var(--bg-card-hover); }
+.app-apitest .api-jtrow .api-twist { width: 14px; align-self: center; }
+.app-apitest .api-jtkey { color: var(--tok-key); }
+.app-apitest .api-jtcolon { color: var(--text-3); }
+.app-apitest .api-jtv-string { color: var(--tok-str); }
+.app-apitest .api-jtv-number { color: var(--tok-num); }
+.app-apitest .api-jtv-boolean { color: var(--tok-kw); }
+.app-apitest .api-jtv-null { color: var(--text-3); }
+.app-apitest .api-jthint { font-size: 11px; }
+.app-apitest .api-jtmore { color: var(--text-3); padding-left: 16px; }
+.app-apitest .api-jtclose { color: var(--text-3); }
+.app-apitest .api-jtcopy { opacity: 0; align-self: center; }
+.app-apitest .api-jtrow:hover .api-jtcopy { opacity: 1; }
+
+/* 图片预览 */
+.app-apitest .api-imgwrap { padding: 8px; background: var(--bg-code); border-radius: 8px; border: 1px solid var(--stroke); text-align: center; }
+.app-apitest .api-img { max-width: 100%; max-height: 480px; border-radius: 4px; }

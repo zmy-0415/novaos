@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>NovaOS 存储诊断</title>
+<style>
+  body { font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: #10141c; color: #dfe6f0; margin: 0; padding: 32px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #8b97a8; font-size: 13px; margin-bottom: 20px; }
+  button { background: #0078d4; color: #fff; border: 0; border-radius: 6px; padding: 9px 18px; font-size: 14px; cursor: pointer; margin-right: 10px; }
+  button.gray { background: #2c3440; }
+  button:hover { filter: brightness(1.15); }
+  pre { background: #0a0e15; border: 1px solid #2c3440; border-radius: 8px; padding: 14px; font-size: 12.5px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; max-height: 70vh; overflow: auto; }
+  .ok { color: #6fdc8c; } .warn { color: #ffd166; } .err { color: #ff6b6b; } .dim { color: #8b97a8; }
+</style>
+</head>
+<body>
+<h1>NovaOS 存储诊断</h1>
+<div class="sub">直接读取浏览器 IndexedDB（库名 novaos），绕过 NovaOS 代码，查看数据是否真的写进了磁盘。</div>
+<div>
+  <button onclick="run()">开始诊断</button>
+  <button class="gray" onclick="writeTest()">写入测试节点</button>
+  <button class="gray" onclick="wipe()">清空数据库（恢复出厂）</button>
+</div>
+<pre id="out">点击「开始诊断」…</pre>
+<script>
+const out = document.getElementById('out');
+function line(s, cls) { out.textContent += (cls ? `[${cls}] ` : '') + s + '\n'; }
+
+async function openDB() {
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open('novaos', 1);
+    rq.onupgradeneeded = () => {
+      const d = rq.result;
+      if (!d.objectStoreNames.contains('nodes')) {
+        const s = d.createObjectStore('nodes', { keyPath: 'id' });
+        s.createIndex('parentId', 'parentId');
+      }
+      if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+    };
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error);
+  });
+}
+
+async function run() {
+  out.textContent = '';
+  line('origin: ' + location.origin);
+  line('浏览器 UA: ' + navigator.userAgent, 'info');
+
+  try {
+    const est = await navigator.storage?.estimate?.();
+    let persisted = null;
+    if (navigator.storage?.persisted) persisted = await navigator.storage.persisted();
+    line(`持久化存储授权: ${persisted ? '已授予' : '未请求（数据可能被浏览器清理）'}`, persisted ? 'ok' : 'warn');
+    if (persisted === false && navigator.storage?.persist) {
+      const granted = await navigator.storage.persist();
+      line(`已申请持久化存储: ${granted ? '已授权' : '被拒绝'}`, granted ? 'ok' : 'warn');
+    }
+    if (est) line(`存储用量: ${((est.usage ?? 0) / 1048576).toFixed(2)} MB / 配额 ${((est.quota ?? 0) / 1048576 / 1024).toFixed(2)} GB`, 'info');
+  } catch (e) { line('存储配额查询失败: ' + e.message, 'warn'); }
+
+  let dbs;
+  try { dbs = await indexedDB.databases(); }
+  catch (e) { line('indexedDB.databases() 失败: ' + e, 'warn'); dbs = null; }
+  if (dbs) line('本 origin 的 IndexedDB 库: ' + (dbs.map(d => `${d.name}(v${d.version})`).join(', ') || '（空）'), dbs.some(d => d.name === 'novaos') ? 'ok' : 'warn');
+
+  const rq = indexedDB.open('novaos', 1);
+  rq.onupgradeneeded = () => { const d = rq.result;
+    if (!d.objectStoreNames.contains('nodes')) { const s = d.createObjectStore('nodes', { keyPath: 'id' }); s.createIndex('parentId', 'parentId'); }
+    if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+  };
+  const db = await new Promise((res, rej) => { rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); });
+  line('novaos 库打开成功，版本 ' + db.version, 'ok');
+
+  const nodes = await new Promise((res, rej) => {
+    const rq = db.transaction('nodes').objectStore('nodes').getAll();
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+  });
+  line(`nodes store 节点总数: ${nodes.length}`, nodes.length > 5 ? 'ok' : 'warn');
+
+  /* 目录树摘要：root 下的一级 + home 下两级 */
+  const byId = new Map(nodes.map(n => [n.id, n]));
+  const kids = id => nodes.filter(n => n.parentId === id);
+  const showTree = (id, depth, maxDepth) => {
+    for (const n of nodes.filter(n => n.parentId === id)) {
+      line('  '.repeat(depth) + `${n.type === 'dir' ? '📁' : '📄'} ${n.name || '(root)'}  ${new Date(n.modified).toLocaleString('zh-CN')}`);
+      if (n.type === 'dir' && depth < maxDepth && !n.hidden) {
+        for (const c of nodes.filter(x => x.parentId === n.id)) {
+          line('  '.repeat(depth + 1) + `${c.type === 'dir' ? '📁' : '📄'} ${c.name}`);
+        }
+      }
+    }
+  };
+  const root = nodes.find(n => n.id === 'root');
+  const byId2 = new Map(nodes.map(n => [n.id, n]));
+  if (!root) {
+    line('❌ 没有根节点！目录树骨架断裂——这正是"每次启动重新播种、文件看不到"的原因。', 'err');
+    line('修复方式：新版 NovaOS 启动时会自动补齐骨架，并把断链文件收容到 /home/恢复的文件/。', 'info');
+  } else {
+    line('根目录: ' + nodes.filter(n => n.parentId === 'root').map(n => n.name + (n.hidden ? '(隐藏)' : '')).join(' · '), 'ok');
+    const homes = nodes.filter(n => n.name === 'home' && n.parentId === 'root');
+    if (homes.length > 1) line(`⚠ 检测到 ${homes.length} 个重名 home 目录（骨架断裂导致重复创建）`, 'warn');
+    const home = homes[0];
+    if (home) {
+      for (const user of nodes.filter(n => n.parentId === home.id)) {
+        line(`── /home/${user.name}`, 'info');
+        for (const d of nodes.filter(n => n.parentId === user.id)) {
+          const children = nodes.filter(n => n.parentId === d.id);
+          line(`   ${d.name}/  (${children.length} 项)`);
+          for (const f of nodes.filter(n => n.parentId === d.id).slice(0, 12)) {
+            line(`      ${f.type === 'dir' ? '📁' : '📄'} ${f.name}`);
+          }
+        }
+      }
+    }
+  }
+
+  /* 断链孤儿统计 */
+  const orphans = nodes.filter(n => n.id !== 'root' && n.parentId && !byId.has(n.parentId));
+  line(`断链孤儿节点: ${orphans.length} 个`, orphans.length ? 'warn' : 'ok');
+  if (orphans.length) {
+    line('  孤儿会被启动自愈收容到 /home/恢复的文件/，包括：', 'warn');
+    for (const n of orphans.slice(0, 15)) line(`    ${n.type === 'dir' ? '📁' : '📄'} ${n.name}  ${new Date(n.modified).toLocaleString('zh-CN')}`, 'dim');
+  }
+
+  /* 用户新建文件搜索 */
+  const newFiles = nodes.filter(n => /新建|diag_/.test(n.name || ''));
+  if (newFiles.length) {
+    line(`搜索到 ${newFiles.length} 个"新建/测试"节点:`, 'info');
+    for (const n of newFiles.slice(0, 10)) {
+      const ok = !n.parentId || byId.has(n.parentId);
+      line(`  ${n.type === 'dir' ? '📁' : '📄'} ${n.name}  父节点${ok ? '存在' : '❌缺失'}  ${new Date(n.modified).toLocaleString('zh-CN')}`, (!ok && n.parentId) ? 'err' : 'dim');
+    }
+  } else line('未发现名称含"新建"的节点（你建的文件可能确实没写进库）', 'warn');
+
+  /* 最近修改 */
+  const recent = [...nodes].sort((a, b) => b.modified - a.modified).slice(0, 8);
+  line('最近修改的节点:', 'info');
+  for (const n of recent) line(`  ${new Date(n.modified).toLocaleString('zh-CN')}  ${n.name}`, 'dim');
+
+  const kvKeys = await new Promise((res, rej) => {
+    const rq = db.transaction('kv').objectStore('kv').getAllKeys();
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+  });
+  line(`kv store 键: ${kvKeys.length ? kvKeys.join(', ') : '（空）'}`, 'info');
+
+  line('');
+  line('诊断说明：', 'info');
+  line('1. 若上方 nodes 总数为 0 且无根节点 → 系统从未成功写入（写入链路问题）。');
+  line('2. 若能看到你新建的文件 → 写入正常，问题在 NovaOS 启动加载（请把此页截图反馈）。');
+  line('3. 点击「写入测试节点」→ 刷新本页 → 若测试节点消失，说明浏览器正在清除存储。');
+
+  db.close();
+}
+
+async function writeTest() {
+  out.textContent += '\n';
+  const rq = indexedDB.open('novaos', 1);
+  rq.onupgradeneeded = () => { const d = rq.result;
+    if (!d.objectStoreNames.contains('nodes')) d.createObjectStore('nodes', { keyPath: 'id' });
+    if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+  };
+  rq.onsuccess = () => {
+    const d = rq.result;
+    const t = d.transaction('nodes', 'readwrite');
+    t.objectStore('nodes').put({ id: 'diag_' + Date.now(), parentId: 'root', name: '__诊断测试节点__', type: 'file', content: 'test', size: 4, hidden: true, created: Date.now(), modified: Date.now() });
+    t.oncomplete = () => { line('测试节点已写入 IndexedDB ✓ —— 请按 F5 刷新本页再点「开始诊断」，若它还在则持久化正常。', 'ok'); d.close(); };
+    t.onerror = () => line('写入失败: ' + t.error, 'err');
+  };
+}
+</script>
+</body>
+</html>

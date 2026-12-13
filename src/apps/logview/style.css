@@ -1,0 +1,216 @@
+/* ============ 日志检视器（日志 / Hex / 表格）============
+   仅使用 theme.css 已有变量；浅深色两套都靠变量取值，不写死颜色。
+   类名一律 lv- 前缀并限定在 .app-logview 作用域内。 */
+.app-logview {
+  --lv-font: 13px;
+  --lv-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-window);
+  color: var(--text);
+}
+
+/* ---------------- 顶部文件栏 ---------------- */
+.app-logview .lv-bar {
+  flex: none;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--stroke);
+  background: var(--bg-card);
+}
+.app-logview .lv-bar-ic { display: inline-flex; color: var(--text-3); flex: none; }
+.app-logview .lv-path {
+  flex: 1 1 260px;
+  min-width: 120px;
+  font-family: var(--lv-mono);
+  font-size: 12.5px;
+}
+.app-logview .lv-btn { height: 30px; padding: 0 10px; font-size: 12.5px; flex: none; }
+.app-logview .lv-mini { padding: 0 7px; min-width: 28px; font-size: 12px; }
+.app-logview .lv-btn.on { background: var(--accent); color: var(--on-accent, #06131c); border-color: transparent; }
+.app-logview .lv-follow.on { background: var(--bg-card-hover); border-color: var(--accent); color: var(--accent); }
+.app-logview .lv-switch { width: 32px; height: 18px; }
+.app-logview .lv-switch::after { width: 12px; height: 12px; top: 2px; left: 2px; }
+.app-logview .lv-switch.on::after { left: 16px; }
+.app-logview .lv-summary {
+  flex: none; max-width: 46%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.app-logview .lv-summary.err { color: var(--danger); }
+.app-logview .lv-summary.warn { color: var(--warn); }
+
+/* ---------------- 页签 ---------------- */
+.app-logview .lv-tabs {
+  flex: none;
+  gap: 4px;
+  padding: 6px 10px 0;
+}
+.app-logview .lv-tip { font-size: 11.5px; padding-bottom: 6px; }
+.app-logview .lv-tab {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px; font-size: 12.5px;
+  color: var(--text-2); background: transparent;
+  border: 1px solid transparent; border-bottom: none;
+  border-radius: 8px 8px 0 0; cursor: pointer;
+}
+.app-logview .lv-tab:hover { background: var(--bg-card); color: var(--text); }
+.app-logview .lv-tab.on {
+  background: var(--bg-card-hover); color: var(--accent);
+  font-weight: 600; border-color: var(--stroke);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.app-logview .lv-panes { flex: 1; display: flex; min-height: 0; }
+.app-logview .lv-pane {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  border-top: 1px solid var(--stroke);
+}
+.app-logview .lv-tools {
+  flex: none; gap: 6px; padding: 7px 10px;
+  border-bottom: 1px solid var(--stroke);
+  flex-wrap: wrap;
+}
+.app-logview .lv-tools-2 { padding: 5px 10px; background: var(--bg-card); }
+.app-logview .lv-sep { width: 1px; height: 18px; background: var(--stroke-strong); margin: 0 2px; flex: none; }
+.app-logview .lv-sel { font-size: 12px; padding: 4px 6px; flex: none; }
+.app-logview .lv-q { flex: 0 1 320px; min-width: 130px; font-family: var(--lv-mono); font-size: 12.5px; }
+.app-logview .lv-off { width: 120px; font-family: var(--lv-mono); font-size: 12.5px; flex: none; }
+.app-logview .lv-foot {
+  flex: none; padding: 4px 10px;
+  border-top: 1px solid var(--stroke);
+  background: var(--bg-card);
+  font-family: var(--lv-mono);
+  font-size: 11.5px;
+}
+.app-logview .lv-empty { padding: 26px 18px; text-align: center; }
+.app-logview .lv-empty.err { color: var(--danger); }
+
+/* ---------------- 级别统计条 ---------------- */
+.app-logview .lv-stats { gap: 5px; flex-wrap: wrap; min-width: 0; }
+.app-logview .lv-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px; border-radius: 20px;
+  border: 1px solid var(--stroke); background: var(--bg-input);
+  color: var(--text-2); font-size: 11.5px; cursor: pointer;
+}
+.app-logview .lv-chip:hover { background: var(--bg-card-hover); color: var(--text); }
+.app-logview .lv-chip.on { border-color: currentColor; color: var(--accent); background: var(--bg-card-hover); }
+.app-logview .lv-chip-error.on { color: var(--danger); }
+.app-logview .lv-chip-warn.on { color: var(--warn); }
+.app-logview .lv-chip-debug.on,
+.app-logview .lv-chip-trace.on { color: var(--text-3); }
+
+/* ---------------- 日志正文 ---------------- */
+.app-logview .lv-log-scroll {
+  position: relative;
+  flex: 1; min-height: 0; overflow: auto;
+  background: var(--bg-code);
+  padding: 2px 0 6px;
+}
+.app-logview .lv-log-rows { font-family: var(--lv-mono); font-size: var(--lv-font); line-height: 1.55; }
+.app-logview .lv-row {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 0 10px; min-height: 1.55em;
+  white-space: pre-wrap; word-break: break-all; user-select: text; -webkit-user-select: text;
+}
+.app-logview .lv-pane-log:not(.lv-wrap) .lv-row { white-space: pre; word-break: normal; }
+.app-logview .lv-row:hover { background: var(--bg-card-hover); }
+.app-logview .lv-no {
+  flex: none; width: 4.5em; text-align: right;
+  color: var(--text-3); opacity: .75; user-select: none;
+}
+.app-logview .lv-gap { flex: none; width: 5.5em; text-align: right; color: var(--tok-num); opacity: .9; user-select: none; }
+.app-logview .lv-pane-log.lv-nonl .lv-no { display: none; }
+.app-logview .lv-pane-log.lv-ndelta .lv-gap { display: none; }
+.app-logview .lv-text { flex: 1; min-width: 0; }
+.app-logview .lv-lv-error .lv-text { color: var(--danger); }
+.app-logview .lv-lv-warn .lv-text { color: var(--warn); }
+.app-logview .lv-lv-info .lv-text { color: var(--text); }
+.app-logview .lv-lv-debug .lv-text,
+.app-logview .lv-lv-trace .lv-text { color: var(--text-3); }
+.app-logview .lv-lv-exception .lv-text { color: var(--danger); font-weight: 600; }
+.app-logview .lv-lv-error { background: rgba(229, 72, 77, .07); }
+.app-logview mark.lv-hit {
+  background: var(--tok-strong); color: var(--bg-window-solid);
+  border-radius: 2px; padding: 0 1px;
+}
+.app-logview .lv-pill {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: 14px; z-index: 3;
+  padding: 6px 14px; border-radius: 20px;
+  background: var(--accent); color: var(--on-accent, #06131c);
+  border: 1px solid transparent; box-shadow: var(--shadow-flyout);
+  font-size: 12px; cursor: pointer;
+}
+.app-logview .lv-pill:hover { filter: brightness(1.08); }
+
+/* ---------------- Hex 视图（窗口化渲染）---------------- */
+.app-logview .lv-hex-note { font-size: 11.5px; flex: none; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-logview .lv-hex-body {
+  position: relative; flex: 1; min-height: 0; overflow: auto;
+  background: var(--bg-code);
+}
+.app-logview .lv-hex-spacer { width: 1px; }
+.app-logview .lv-hex-view { position: absolute; left: 0; top: 0; right: 0; will-change: transform; }
+.app-logview .lv-hrow {
+  display: flex; align-items: center; gap: 10px; height: 22px;
+  padding: 0 10px; font-family: var(--lv-mono); font-size: 12.5px;
+  cursor: text; user-select: none; -webkit-user-select: none;
+}
+.app-logview .lv-hrow:nth-child(even) { background: rgba(128, 128, 128, .05); }
+.app-logview .lv-hrow.cur { background: var(--bg-card-hover); }
+.app-logview .lv-hoff { flex: none; color: var(--text-3); letter-spacing: .4px; }
+.app-logview .lv-hcells { display: flex; gap: 2px; flex: none; }
+.app-logview .lv-hchars { display: flex; color: var(--text-2); }
+.app-logview .lv-hgap { width: 8px; flex: none; }
+.app-logview .lv-hb,
+.app-logview .lv-ha { display: inline-block; text-align: center; border-radius: 2px; }
+.app-logview .lv-hb { min-width: 1.65em; color: var(--tok-key); }
+.app-logview .lv-ha { width: 1ch; }
+.app-logview .lv-hb:hover,
+.app-logview .lv-ha:hover { background: var(--bg-card-hover); color: var(--text); }
+.app-logview .lv-hb.sel,
+.app-logview .lv-ha.sel { background: var(--accent); color: var(--on-accent, #06131c); }
+.app-logview .lv-hb.hit { outline: 1px solid var(--danger); outline-offset: -1px; color: var(--danger); font-weight: 700; }
+
+/* ---------------- 表格视图 ---------------- */
+.app-logview .lv-tinfo { font-size: 11.5px; }
+.app-logview .lv-more { font-size: 12px; }
+.app-logview .lv-table-scroll {
+  flex: 1; min-height: 0; overflow: auto;
+  background: var(--bg-window);
+}
+.app-logview .lv-table { border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
+.app-logview .lv-table th,
+.app-logview .lv-table td {
+  border-right: 1px solid var(--stroke); border-bottom: 1px solid var(--stroke);
+  padding: 4px 8px; text-align: left;
+  max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.app-logview .lv-table thead th {
+  position: sticky; z-index: 2;
+  background: var(--bg-card); color: var(--text-2);
+  font-weight: 600; font-size: 11.5px;
+}
+.app-logview .lv-table thead tr:first-child th { top: 0; }
+.app-logview .lv-table thead tr.lv-frow th { top: 27px; padding: 3px 6px; }
+.app-logview .lv-table thead th:first-child,
+.app-logview .lv-table tbody td:first-child {
+  position: sticky; left: 0; z-index: 3;
+  background: var(--bg-card); color: var(--text-3);
+  text-align: right; font-family: var(--lv-mono);
+}
+.app-logview .lv-table tbody td:first-child { z-index: 1; background: var(--bg-window); }
+.app-logview .lv-table tbody tr.odd td { background: rgba(128, 128, 128, .045); }
+.app-logview .lv-table tbody tr.odd td:first-child { background: var(--bg-window); }
+.app-logview .lv-th { cursor: pointer; }
+.app-logview .lv-th:hover { color: var(--accent); }
+.app-logview .lv-th.on { color: var(--accent); }
+.app-logview .lv-thf { background: var(--bg-card); padding: 3px 6px; }
+.app-logview .lv-tno {
+  min-width: 46px; text-align: right; color: var(--text-3);
+  font-family: var(--lv-mono); user-select: none; -webkit-user-select: none;
+}
+.app-logview .lv-tfin { width: 100%; min-width: 60px; font-size: 11.5px; padding: 2px 6px; font-family: var(--lv-mono); }
+.app-logview .lv-table td.num { text-align: right; font-family: var(--lv-mono); color: var(--tok-num); }
+.app-logview .lv-table td.empty,
+.app-logview .lv-table .lv-empty { text-align: center; color: var(--text-3); }

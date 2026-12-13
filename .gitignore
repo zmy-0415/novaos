@@ -1,0 +1,15 @@
+# 零依赖项目：虽然不需要 node_modules，但以防万一
+node_modules/
+dist/
+
+# 编辑器 / 系统垃圾
+.DS_Store
+Thumbs.db
+desktop.ini
+*.lnk
+*.tmp
+
+# 运行期日志与临时探针（不随源码发布）
+*.log
+tools/_probe*
+tools/_scan*

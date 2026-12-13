@@ -1,0 +1,90 @@
+/* ============ 任务看板（src/apps/kanban） ============
+ * 只用 theme.css 变量与通用组件层；类名 kb- 前缀。
+ */
+.app-kanban, .kanban-root {
+  position: relative;
+  display: flex; flex-direction: column;
+  height: 100%; overflow: hidden; user-select: none;
+}
+
+/* ---------------- 头部 ---------------- */
+.app-kanban .kb-head {
+  display: flex; align-items: center; gap: 8px; flex: none;
+  padding: 8px 12px; border-bottom: 1px solid var(--stroke); background: var(--bg-card);
+  flex-wrap: wrap;
+}
+.app-kanban .kb-ic { display: inline-flex; color: var(--accent); }
+.app-kanban .kb-name { font-size: 15px; font-weight: 700; cursor: pointer; }
+.app-kanban .kb-name:hover { color: var(--accent); }
+.app-kanban .kb-q { width: 150px; height: 28px; font-size: 12.5px; }
+.app-kanban .kb-tag-sel { height: 28px; width: auto; font-size: 12.5px; background: var(--bg-input); border: 1px solid var(--stroke); border-radius: 6px; padding: 0 6px; }
+.app-kanban .kb-stats { display: inline-flex; gap: 6px; margin-right: 4px; }
+
+/* ---------------- 列与卡片 ---------------- */
+.app-kanban .kb-cols {
+  flex: 1; min-height: 0; display: flex; gap: 12px;
+  padding: 14px; overflow-x: auto; overflow-y: hidden; align-items: flex-start;
+}
+.app-kanban .kb-col {
+  flex: 0 0 262px; max-height: 100%; display: flex; flex-direction: column; gap: 8px;
+  background: var(--bg-card); border: 1px solid var(--stroke); border-radius: 12px; padding: 10px;
+  transition: border-color .12s, box-shadow .12s;
+}
+.app-kanban .kb-col.drop { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.app-kanban .kb-col-head { display: flex; align-items: center; gap: 8px; padding: 0 2px 2px; }
+.app-kanban .kb-col-title { font-size: 13px; font-weight: 700; cursor: pointer; }
+.app-kanban .kb-col-title:hover { color: var(--accent); }
+.app-kanban .kb-col-x { border: 0; background: none; color: var(--text-3); cursor: pointer; display: inline-flex; padding: 3px; border-radius: 5px; }
+.app-kanban .kb-col-x:hover { color: var(--danger); background: var(--bg-card-hover); }
+.app-kanban .kb-cards { flex: 1; min-height: 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 1px; }
+.app-kanban .kb-col-empty { padding: 10px; text-align: center; }
+.app-kanban .kb-quick {
+  flex: none; border: 1px dashed var(--stroke-strong); background: transparent; border-radius: 8px;
+  padding: 7px 10px; font-size: 12.5px; color: var(--text); outline: none;
+}
+.app-kanban .kb-quick:focus { border-color: var(--accent); border-style: solid; }
+.app-kanban .kb-addcol {
+  flex: 0 0 150px; height: 44px; border: 1px dashed var(--stroke-strong); background: none;
+  color: var(--text-3); border-radius: 12px; cursor: pointer; font-size: 13px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.app-kanban .kb-addcol:hover { border-color: var(--accent); color: var(--accent); }
+
+.app-kanban .kb-card {
+  background: var(--bg-window-solid); border: 1px solid var(--stroke); border-radius: 10px;
+  padding: 9px 11px; cursor: grab; transition: all .12s;
+  border-left: 3px solid var(--stroke-strong);
+}
+.app-kanban .kb-card:hover { border-color: var(--accent); border-left-color: var(--accent); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.14); }
+.app-kanban .kb-card:active { cursor: grabbing; }
+.app-kanban .kb-card.mid { border-left-color: var(--warn); }
+.app-kanban .kb-card.hi { border-left-color: var(--danger); }
+.app-kanban .kb-card-t { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.45; }
+.app-kanban .kb-card-n { font-size: 11.5px; margin-top: 3px; line-height: 1.5; }
+.app-kanban .kb-card-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
+.app-kanban .kb-card-meta:empty { display: none; }
+.app-kanban .kb-tag {
+  font-size: 10.5px; padding: 1px 7px; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.app-kanban .kb-tag:hover { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.app-kanban .kb-due { font-size: 10.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.app-kanban .kb-due.bad { color: var(--danger); font-weight: 700; }
+.app-kanban .kb-prio { font-size: 10.5px; color: var(--warn); }
+.app-kanban .kb-card.hi .kb-prio { color: var(--danger); }
+
+/* ---------------- 编辑弹层 ---------------- */
+.app-kanban .kb-mask {
+  position: absolute; inset: 0; z-index: 20; background: rgba(0,0,0,.32);
+  display: flex; align-items: center; justify-content: center; animation: fadeIn .12s;
+}
+.app-kanban .kb-edit { width: min(430px, 92%); display: flex; flex-direction: column; gap: 10px; animation: popIn .14s; }
+.app-kanban .kb-field { display: flex; flex-direction: column; gap: 4px; }
+.app-kanban .kb-field label { font-size: 11.5px; color: var(--text-3); }
+.app-kanban .kb-field-row { flex-direction: row; gap: 10px; }
+.app-kanban .kb-field .input { width: 100%; }
+.app-kanban .kb-note { resize: vertical; min-height: 70px; font-size: 12.5px; line-height: 1.55; }
+.app-kanban .kb-edit-btns { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+
+.app-kanban .kb-foot { flex: none; padding: 5px 12px; border-top: 1px solid var(--stroke); background: var(--bg-card); }

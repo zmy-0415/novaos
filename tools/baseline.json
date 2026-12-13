@@ -1,0 +1,51 @@
+{
+ "toLoginMs": 736,
+ "bootPerfRecord": {
+  "modules": 179,
+  "shell": 707,
+  "desktop": 891,
+  "interactive": 958,
+  "at": 1797176497946
+ },
+ "bootRequests": 93,
+ "bootNavCount": 1,
+ "bootJsModules": 86,
+ "bootJsRequests": 86,
+ "bootJsByDir": {
+  "/src/main.js": 1,
+  "/src/system/services": 39,
+  "/src/system/shell": 13,
+  "/src/kernel/vfs": 6,
+  "/src/system/sdk": 5,
+  "/src/driver": 10,
+  "/src/kernel": 7,
+  "/src/system/boot": 1,
+  "/src/system/capabilities.js": 1,
+  "/src/apps": 3
+ },
+ "desktop": {
+  "dom": 756,
+  "heapMB": 2.7,
+  "frames": 0
+ },
+ "apps": [
+  { "id": "explorer", "openMs": 262, "state": "running", "dom": 940 },
+  { "id": "terminal", "openMs": 265, "state": "running", "dom": 981 },
+  { "id": "workbench", "openMs": 313, "state": "running", "dom": 1150 },
+  { "id": "gitkit", "openMs": 295, "state": "running", "dom": 1280 },
+  { "id": "codeops", "openMs": 281, "state": "running", "dom": 1416 },
+  { "id": "logview", "openMs": 296, "state": "running", "dom": 1617 },
+  { "id": "devkit", "openMs": 390, "state": "running", "dom": 1800 },
+  { "id": "settings", "openMs": 264, "state": "running", "dom": 1919 },
+  { "id": "browser", "openMs": 279, "state": "running", "dom": 2060 },
+  { "id": "sheet", "openMs": 279, "state": "running", "dom": 3772 }
+ ],
+ "afterAllApps": {
+  "dom": 3772,
+  "heapMB": 6.4,
+  "frames": 0
+ },
+ "totalRequests": 308,
+ "totalJsModules": 284,
+ "unexpectedConsoleErrors": []
+}

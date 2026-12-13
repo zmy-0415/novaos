@@ -1,0 +1,31 @@
+/* 应用样式：about —— 由 kernel/appstyle 随模块注入 */
+/* ---------------- 关于 ---------------- */
+.app-about { padding: 0; overflow-y: auto; }   /* 窗口缩小时内容可滚，不裁切 */
+.ab-wrap {
+  min-height: 100%; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 8px; padding: 26px 24px; text-align: center;
+}
+.ab-hero { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.ab-logo { margin-bottom: 4px; filter: drop-shadow(0 8px 22px rgba(76, 194, 255, .35)); }
+.ab-logo svg { width: 84px; height: 84px; }
+.ab-title { margin: 0; font-size: 30px; letter-spacing: .5px; }
+.ab-nova { color: var(--accent); }
+.ab-verline { display: flex; gap: 6px; margin: 10px 0 4px; flex-wrap: wrap; justify-content: center; }
+.ab-stats { display: flex; gap: 10px; margin: 12px 0; width: 100%; max-width: 460px; flex: none; }
+.ab-stat {
+  flex: 1; background: var(--bg-card); border: 1px solid var(--stroke); border-radius: var(--radius-lg);
+  padding: 12px 10px;
+}
+.ab-stat-v { font-size: 19px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.ab-stat-t { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.ab-stat-d { font-size: 10.5px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ab-specs {
+  width: 100%; max-width: 460px; margin: 6px 0 10px; flex: none;
+  border: 1px solid var(--stroke); border-radius: 10px; overflow: hidden;
+}
+.ab-row { display: flex; padding: 7px 14px; font-size: 12.5px; gap: 10px; background: var(--bg-card); }
+.ab-row:nth-child(even) { background: var(--bg-input); }
+.ab-key { width: 72px; flex: none; color: var(--text-3); text-align: left; }
+.ab-row > span:last-child { text-align: left; color: var(--text); min-width: 0; }
+.ab-btns { display: flex; gap: 8px; flex: none; }
+.ab-foot { margin-top: 10px; }

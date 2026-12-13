@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f7fa">
+<meta name="description" content="NovaOS — 完全运行在浏览器中的桌面操作系统，零依赖零后端。">
+<title>NovaOS</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234cc2ff'/%3E%3Cstop offset='1' stop-color='%230078d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='7' fill='url(%23g)'/%3E%3Cpath d='M9 23V9l14 14V9' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="src/styles/theme.css">
+<link rel="stylesheet" href="src/styles/window.css">
+<link rel="stylesheet" href="src/styles/shell.css">
+<!-- 应用样式已随各应用模块由 kernel/appstyle 注入，系统不再静态引用 -->
+</head>
+<body>
+<div id="screen">
+  <div id="desktop" hidden>
+    <div id="wallpaper"></div>
+    <div id="desk-layer">
+      <div id="desk-icons"></div>
+      <div id="desk-rubber"></div>
+    </div>
+    <div id="windows"></div>
+    <div id="snap-preview"></div>
+    <div id="alttab"></div>
+    <div id="popup-layer"></div>
+    <div id="taskbar"></div>
+    <div id="start-menu"></div>
+    <div id="action-center"></div>
+    <div id="ai-panel" hidden></div>
+    <div id="ctx-layer"></div>
+    <div id="modal-layer"></div>
+    <div id="toasts"></div>
+    <div id="dim-overlay"></div>
+  </div>
+  <div id="lock-screen"></div>
+  <div id="boot-screen"></div>
+  <div id="power-screen" hidden></div>
+</div>
+<script type="module" src="src/main.js"></script>
+<script>
+  /* PWA：注册 Service Worker（仅 https / localhost 生效；注册不阻塞启动链）。
+   * 更新策略：页面加载与每 30 分钟静默 reg.update()；发现新版本自动接管并刷新一次。
+   * 首次安装（无 controller）不触发刷新，避免开机多刷一帧。 */
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    /* 注册前先记住"这一页加载时是否已被 SW 控制"：
+     * 首次安装完成后 clients.claim() 会立刻给出 controller，
+     * 若在 controllerchange 回调里再判断，永远为真 → 首次访问也会整页刷新（模块加载两遍）。 */
+    const hadController = !!navigator.serviceWorker.controller;
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then((reg) => {
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              nw.postMessage('SKIP_WAITING');   // 有旧 SW 在控制页面 → 属于版本升级
+            }
+          });
+        });
+        setInterval(() => reg.update().catch(() => { }), 30 * 60 * 1000);
+      }).catch(err => console.warn('[sw] 注册失败', err));
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController) return;                                // 首次安装：本页本来就未被控制，不刷
+        if (sessionStorage.getItem('sw-reloaded')) return;         // 每次页面会话只自动刷新一次
+        sessionStorage.setItem('sw-reloaded', '1');
+        location.reload();
+      });
+    });
+  }
+</script>
+</body>
+</html>

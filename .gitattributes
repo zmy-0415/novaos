@@ -1,0 +1,13 @@
+# 源码统一 LF（Windows 检出时由 core.autocrlf 决定工作区表现，仓库内始终 LF）
+* text=auto eol=lf
+
+# 二进制资源
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.zip binary
+*.napkg binary

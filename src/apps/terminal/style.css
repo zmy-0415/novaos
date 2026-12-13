@@ -1,0 +1,25 @@
+/* 应用样式：terminal —— 由 kernel/appstyle 随模块注入 */
+/* ---------------- 终端 ---------------- */
+.app-terminal { background: #0c1117; display: flex; flex-direction: column; padding: 0; }
+.term-scroll { flex: 1; overflow-y: auto; padding: 12px 14px 4px; }
+.term-out { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; line-height: 1.55; color: #d6e2f0; white-space: pre-wrap; word-break: break-all; }
+.term-row { min-height: 1.4em; }
+.term-line {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px 12px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px;
+}
+.term-prompt { color: #4cc2ff; font-weight: 600; white-space: nowrap; }
+.term-input {
+  flex: 1; background: transparent; border: none; outline: none;
+  color: #eaf2fb; font: inherit; caret-color: #4cc2ff;
+}
+.t-dir { color: #7ab8ff; font-weight: 600; }
+.t-cmd { color: #a7e07a; }
+.t-dim { color: #6b7f94; }
+.t-cyan { color: #56d4dd; }
+.t-jump { color: #56d4dd; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.t-jump:hover { color: #4cc2ff; background: rgba(76, 194, 255, .12); }
+.t-accent { color: #4cc2ff; }
+.t-warn { color: #ffb454; }
+.t-green { color: #37d67a; }
+.term-ai { white-space: pre-wrap; word-break: break-word; color: var(--text); line-height: 1.55; }

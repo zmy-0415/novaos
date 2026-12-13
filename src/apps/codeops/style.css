@@ -1,0 +1,181 @@
+/* ============ NovaOS 应用样式：批量查找替换（codeops） ============
+ * 仅使用 theme.css 已有变量；所有选择器限定 .app-codeops + co- 前缀。
+ */
+.app-codeops {
+  display: flex; flex-direction: column; height: 100%;
+  overflow: hidden; padding: 0; min-height: 0;
+}
+
+/* ---------- 页签 ---------- */
+.app-codeops .co-tabs {
+  display: flex; gap: 2px; padding: 6px 10px 0;
+  border-bottom: 1px solid var(--stroke); background: var(--bg-card);
+  flex: none;
+}
+.app-codeops .co-tab {
+  padding: 6px 14px; border: none; background: none; cursor: pointer;
+  color: var(--text-2); font-size: 13px; border-radius: 7px 7px 0 0;
+  border-bottom: 2px solid transparent;
+}
+.app-codeops .co-tab:hover { background: var(--bg-card-hover); color: var(--text); }
+.app-codeops .co-tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+/* ---------- 扫描范围公共条 ---------- */
+.app-codeops .co-scope {
+  flex: none; padding: 8px 10px 6px; border-bottom: 1px solid var(--stroke);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.app-codeops .co-srow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.app-codeops .co-k { flex: none; font-size: 12px; color: var(--text-2); }
+.app-codeops .co-grow { flex: 1; min-width: 120px; }
+.app-codeops .co-num { width: 72px; flex: none; }
+.app-codeops .co-tags { flex: 1; min-width: 200px; max-width: 480px; }
+.app-codeops .co-host-hint {
+  color: var(--warn); display: flex; align-items: center; gap: 6px; font-size: 12px;
+}
+
+/* ---------- 主体页签面板 ---------- */
+.app-codeops .co-body { flex: 1; min-height: 0; position: relative; }
+.app-codeops .co-pane {
+  position: absolute; inset: 0; display: none;
+  flex-direction: column; padding: 8px 10px; gap: 6px; overflow: hidden;
+}
+.app-codeops .co-pane.on { display: flex; }
+.app-codeops .co-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
+.app-codeops .co-opts { padding-bottom: 4px; border-bottom: 1px dashed var(--stroke); }
+.app-codeops .co-err { color: var(--danger); min-height: 16px; flex: none; }
+.app-codeops .co-empty { padding: 18px 4px; text-align: center; }
+
+/* ---------- 小控件 ---------- */
+.app-codeops .co-btn-sm { padding: 3px 8px; font-size: 12px; gap: 4px; }
+.app-codeops .co-check { accent-color: var(--accent); flex: none; cursor: pointer; }
+.app-codeops .co-check-label {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; color: var(--text-2); cursor: pointer; white-space: nowrap;
+}
+.app-codeops .co-badge {
+  flex: none; font-size: 11px; padding: 1px 7px; border-radius: 8px;
+  background: var(--bg-input); color: var(--text-2); border: 1px solid var(--stroke);
+}
+.app-codeops .co-badge.ok { color: var(--ok); border-color: var(--ok); }
+.app-codeops .co-badge.dim { color: var(--text-3); }
+.app-codeops .co-warn { color: var(--warn); font-size: 12px; }
+
+/* ---------- 文件分组行 ---------- */
+.app-codeops .co-file {
+  border: 1px solid var(--stroke); border-radius: 8px;
+  background: var(--bg-card); overflow: hidden; flex: none;
+}
+.app-codeops .co-file-head {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px;
+}
+.app-codeops .co-file-head:hover { background: var(--bg-card-hover); }
+.app-codeops .co-file-path {
+  font-size: 12.5px; color: var(--text); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+}
+.app-codeops .co-file-body { border-top: 1px dashed var(--stroke); padding: 4px 8px 8px; background: var(--bg-code); }
+.app-codeops .co-grow-inline { flex: 1; }
+
+/* ---------- 命中行 / diff ---------- */
+.app-codeops .co-hit {
+  display: flex; gap: 8px; align-items: baseline; font-size: 12px;
+  color: var(--text-2); padding: 1px 0; min-width: 0;
+}
+.app-codeops .co-hit-pos { flex: none; color: var(--text-3); min-width: 52px; text-align: right; }
+.app-codeops .co-hit-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.app-codeops .co-hits { display: flex; flex-direction: column; gap: 2px; padding: 2px 0; min-width: 0; }
+.app-codeops mark { color: inherit; }
+.app-codeops .co-mark {
+  background: color-mix(in srgb, var(--warn) 40%, transparent);
+  color: var(--text); border-radius: 2px; padding: 0 1px;
+}
+.app-codeops .co-diff-title { font-size: 12px; color: var(--text-2); margin: 8px 0 4px; }
+.app-codeops .co-diff { background: var(--bg-code); border: 1px solid var(--stroke); border-radius: 6px; padding: 4px 6px; font-size: 12px; overflow-x: auto; }
+.app-codeops .co-dline { display: flex; gap: 6px; white-space: pre; }
+.app-codeops .co-dno { flex: none; width: 74px; text-align: right; color: var(--text-3); }
+.app-codeops .co-dsign { flex: none; width: 12px; }
+.app-codeops .co-d-add { background: var(--bg-code-ok); color: var(--ok); }
+.app-codeops .co-d-del { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.app-codeops .co-d-ctx { color: var(--text-2); }
+.app-codeops .co-diff-gap { color: var(--text-3); padding: 0 4px; }
+
+/* ---------- 目录选择弹窗 ---------- */
+.app-codeops .co-pick { display: flex; flex-direction: column; gap: 2px; max-height: 46vh; overflow: auto; margin-bottom: 12px; }
+.app-codeops .co-pick-row {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  border: 1px solid var(--stroke); border-radius: 6px; background: var(--bg-card);
+  color: var(--text); cursor: pointer; text-align: left; font-size: 13px;
+}
+.app-codeops .co-pick-row:hover { background: var(--bg-card-hover); }
+.app-codeops .co-pick-row svg { color: var(--warn); flex: none; }
+
+/* ---------- TODO 页签 ---------- */
+.app-codeops .co-todo-summary { display: flex; gap: 6px; flex-wrap: wrap; flex: none; min-height: 20px; }
+.app-codeops .co-chip {
+  font-size: 11.5px; padding: 2px 9px; border-radius: 10px;
+  background: var(--bg-input); border: 1px solid var(--stroke); color: var(--text-2);
+}
+.app-codeops .co-todo-row { cursor: pointer; border-radius: 4px; padding: 2px 4px; }
+.app-codeops .co-todo-row:hover { background: var(--bg-card-hover); }
+.app-codeops .co-todo-tag {
+  flex: none; font-weight: 600; color: var(--tok-fn); min-width: 64px;
+}
+.app-codeops .co-todo-tag.hot { color: var(--danger); }
+.app-codeops .co-todo-owner { flex: none; color: var(--tok-var); }
+.app-codeops .co-todo-body { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 标签芯片配色：类名由标签动态生成（co-tag-<标签>），默认态在下方兜底 */
+.app-codeops .co-chip[class*="co-tag-"] { border-color: var(--stroke-strong); }
+.app-codeops .co-tag-todo { color: var(--tok-fn); }
+.app-codeops .co-tag-fixme, .app-codeops .co-tag-bug { color: var(--danger); }
+.app-codeops .co-tag-hack { color: var(--tok-var); }
+.app-codeops .co-tag-xxx { color: var(--warn); }
+.app-codeops .co-tag-deprecated { color: var(--tok-cmt); text-decoration: line-through; text-decoration-color: var(--stroke-strong); }
+
+/* ---------- 统计页签 ---------- */
+.app-codeops .co-cards { display: flex; gap: 8px; flex-wrap: wrap; flex: none; margin-bottom: 6px; }
+.app-codeops .co-card {
+  flex: 1; min-width: 96px; padding: 8px 10px;
+  border: 1px solid var(--stroke); border-radius: 8px; background: var(--bg-card);
+}
+.app-codeops .co-card-v { font-size: 16px; font-weight: 600; color: var(--text); }
+.app-codeops .co-two { display: flex; gap: 10px; flex-wrap: wrap; }
+.app-codeops .co-two > * { flex: 1; min-width: 260px; }
+.app-codeops .co-sec { flex: none; margin-bottom: 8px; }
+.app-codeops .co-sec-title { font-size: 12.5px; font-weight: 600; color: var(--text-2); margin: 4px 0; }
+.app-codeops .co-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.app-codeops .co-table th { text-align: left; color: var(--text-3); font-weight: 500; padding: 3px 6px; border-bottom: 1px solid var(--stroke); }
+.app-codeops .co-table td { padding: 3px 6px; border-bottom: 1px solid var(--stroke); color: var(--text-2); }
+.app-codeops .co-table td:first-child { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+
+/* ---------- 卫生检查 ---------- */
+.app-codeops .co-hy { display: flex; flex-direction: column; gap: 3px; }
+.app-codeops .co-hy-row {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px;
+  border: 1px solid var(--stroke); border-radius: 7px; background: var(--bg-card);
+  cursor: pointer; flex-wrap: wrap; position: relative;
+}
+.app-codeops .co-hy-row:hover { background: var(--bg-card-hover); }
+.app-codeops .co-hy-dot {
+  flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok);
+}
+.app-codeops .co-hy-dot[data-hit="1"] { background: var(--warn); }
+.app-codeops .co-hy-label { font-size: 12.5px; color: var(--text); min-width: 180px; }
+.app-codeops .co-hy-detail { width: 100%; padding: 4px 8px 0; }
+.app-codeops .co-hy-detail .co-hit-pos { min-width: 0; color: var(--warn); }
+
+/* ---------- 底部状态条 ---------- */
+.app-codeops .co-statusbar {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  border-top: 1px solid var(--stroke); background: var(--bg-card);
+  padding: 5px 10px; min-height: 30px;
+}
+.app-codeops .co-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-codeops .co-prog {
+  width: 140px; height: 6px; border-radius: 4px; flex: none;
+  background: var(--bg-input); border: 1px solid var(--stroke); overflow: hidden;
+}
+.app-codeops .co-prog-fill {
+  height: 100%; width: 0; background: var(--accent);
+  transition: width .15s linear;
+}

@@ -1,0 +1,7 @@
+/* 应用样式：hello —— 由 kernel/appstyle 随模块注入 */
+/* ---- Hello ʾ��Ӧ�ã�Ӧ�ÿ���ģ�壩 ---- */
+.app-hello { display: flex; flex-direction: column; gap: 12px; padding: 16px; font-size: 13px; overflow-y: auto; }
+.app-hello .hello-greet { font-size: 17px; font-weight: 600; color: var(--fg, #dfe6f0); }
+.app-hello .hello-row { display: flex; gap: 8px; align-items: center; }
+.app-hello .hello-input { flex: 1; background: var(--bg-card); border: 1px solid var(--stroke-strong); border-radius: 6px; padding: 7px 10px; color: inherit; }
+.app-hello .hint { color: var(--text-3); font-size: 12px; min-height: 16px; }

@@ -1,0 +1,273 @@
+/* ============ 代码工作台（src/apps/workbench） ============
+ * 只用 theme.css 已有变量；全部限定在 .app-workbench 作用域，类名 wb- 前缀。
+ */
+
+.app-workbench, .wb-root {
+  position: relative;
+  display: flex; flex-direction: column;
+  height: 100%; overflow: hidden; user-select: none;
+}
+
+/* ---------------- 工具栏 ---------------- */
+.wb-root .wb-toolbar {
+  display: flex; align-items: center; gap: 6px; flex: none;
+  padding: 7px 10px; border-bottom: 1px solid var(--stroke); background: var(--bg-card);
+}
+.wb-root .wb-scripts {
+  display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap;
+  padding: 5px 10px; border-bottom: 1px solid var(--stroke); background: var(--bg-card-hover);
+}
+.wb-root .wb-scripts[hidden] { display: none; }
+.wb-root .wb-scripts-label { color: var(--text-3); font-size: 11.5px; letter-spacing: .04em; }
+.wb-root .wb-chip {
+  padding: 2px 9px; border-radius: 999px; font-size: 11.5px; cursor: pointer;
+  border: 1px solid var(--stroke-strong); color: var(--text-2); background: transparent;
+}
+.wb-root .wb-chip:hover { color: var(--accent); border-color: var(--accent); }
+.wb-root .wb-btn {
+  font: inherit; font-size: 12.5px; cursor: pointer;
+  background: transparent; color: var(--text-2);
+  border: 1px solid var(--stroke); border-radius: 6px; padding: 4px 10px;
+}
+.wb-root .wb-btn:hover { background: var(--bg-card-hover); color: var(--text); }
+.wb-root .wb-btn:disabled { opacity: .5; cursor: default; }
+.wb-root .wb-mini { padding: 2px 8px; font-size: 11.5px; }
+.wb-root .wb-rootbtn { display: inline-flex; align-items: center; gap: 5px; max-width: 320px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wb-root .wb-grow { flex: 1; }
+.wb-root .wb-hosthint { font-size: 11.5px; color: var(--text-3); }
+
+/* ---------------- 主区三栏 ---------------- */
+.wb-root .wb-main { flex: 1; display: flex; min-height: 0; }
+.wb-root .wb-tree {
+  width: 250px; flex: none; overflow: auto;
+  border-right: 1px solid var(--stroke); background: var(--bg-card);
+  padding: 6px 0; font-size: 12.5px;
+}
+.wb-root .wb-node {
+  display: flex; align-items: center; gap: 5px;
+  padding: 2px 8px; cursor: pointer; white-space: nowrap; color: var(--text-2);
+}
+.wb-root .wb-node:hover { background: var(--bg-card-hover); color: var(--text); }
+.wb-root .wb-arrow { width: 14px; flex: none; display: inline-flex; transition: transform .12s; color: var(--text-3); }
+.wb-root .wb-node.open .wb-arrow { transform: rotate(90deg); }
+.wb-root .wb-nic { flex: none; display: inline-flex; color: var(--text-3); }
+.wb-root .wb-nname { overflow: hidden; text-overflow: ellipsis; }
+.wb-root .wb-empty { color: var(--text-3); padding: 2px 8px; font-size: 12px; }
+
+.wb-root .wb-right { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+/* ---------------- 标签 ---------------- */
+.wb-root .wb-tabs { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--stroke); background: var(--bg-card); min-height: 30px; }
+.wb-root .wb-tab {
+  display: flex; align-items: center; gap: 5px; flex: none;
+  padding: 0 8px 0 12px; font-size: 12.5px; cursor: pointer;
+  border-right: 1px solid var(--stroke); color: var(--text-3);
+}
+.wb-root .wb-tab.on { background: var(--bg-window-solid, var(--bg-card)); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+.wb-root .wb-tab-dirty { color: var(--accent); font-size: 10px; width: 10px; }
+.wb-root .wb-tab-x { border: 0; background: none; color: var(--text-3); cursor: pointer; font-size: 14px; padding: 0 2px; }
+.wb-root .wb-tab-x:hover { color: var(--danger); }
+
+/* ---------------- 编辑区 ---------------- */
+.wb-root .wb-empty-edit {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  color: var(--text-3); font-size: 13px;
+}
+.wb-root .wb-editwrap[hidden], .wb-root .wb-empty-edit[hidden], .wb-root .wb-stop[hidden] { display: none; }
+.wb-root .wb-editwrap { flex: 1; display: flex; min-height: 0; position: relative; }
+.wb-root .wb-gutter {
+  flex: none; width: 46px; overflow: hidden; text-align: right;
+  padding: 8px 8px 8px 0; font: 12px/20px "Cascadia Mono", Consolas, monospace; color: var(--text-3);
+  border-right: 1px solid var(--stroke); background: var(--bg-card); user-select: none;
+}
+.wb-root .wb-code { position: relative; flex: 1; min-width: 0; }
+.wb-root .wb-hl, .wb-root .wb-ta {
+  position: absolute; inset: 0; margin: 0; padding: 8px 12px;
+  font: 13px/20px "Cascadia Mono", Consolas, monospace;
+  white-space: pre; overflow: auto; tab-size: 2;
+}
+.wb-root .wb-hl { pointer-events: none; color: var(--text); background: transparent; }
+.wb-root .wb-ta {
+  background: transparent; color: transparent; caret-color: var(--text);
+  border: 0; outline: none; resize: none; user-select: text;
+}
+.wb-root .wb-ta::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+
+/* ---------------- 命令面板 ---------------- */
+.wb-root .wb-term {
+  flex: none; height: 220px; display: flex; flex-direction: column;
+  border-top: 1px solid var(--stroke); background: var(--bg-card);
+}
+.wb-root .wb-term-bar { display: flex; align-items: center; gap: 6px; padding: 4px 8px; flex: none; }
+.wb-root .wb-term-title { font-size: 12px; color: var(--text-3); display: inline-flex; align-items: center; gap: 4px; }
+.wb-root .wb-stop { color: var(--danger); border-color: var(--danger); }
+.wb-root .wb-term-log {
+  flex: 1; margin: 0; padding: 6px 10px; overflow: auto;
+  font: 12px/18px "Cascadia Mono", Consolas, monospace; color: var(--text-2); user-select: text; white-space: pre-wrap;
+}
+.wb-root .wb-term-log .wb-cmdline { color: var(--accent); }
+.wb-root .wb-term-log .wb-err { color: var(--danger); }
+.wb-root .wb-term-log .wb-warn { color: #d99100; }
+.wb-root .wb-term-log .wb-dim { color: var(--text-3); }
+.wb-root .wb-previewline { display: inline-block; }
+.wb-root .wb-jump { color: var(--accent); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.wb-root .wb-jump:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.wb-root .wb-term-in {
+  flex: none; width: 100%; border: 0; border-top: 1px solid var(--stroke);
+  background: transparent; color: var(--text); padding: 7px 10px;
+  font: 12.5px/1.4 "Cascadia Mono", Consolas, monospace; outline: none; user-select: text;
+}
+
+/* ---------------- Ctrl+P 快速打开 ---------------- */
+.wb-root .wb-qo {
+  position: absolute; top: 46px; left: 50%; transform: translateX(-50%);
+  width: min(560px, 80%); z-index: 30;
+  background: var(--bg-window-solid, var(--bg-card)); border: 1px solid var(--stroke);
+  border-radius: 10px; box-shadow: 0 18px 48px rgba(0, 0, 0, .35); overflow: hidden;
+}
+.wb-root .wb-qo-inp { width: 100%; border: 0; border-bottom: 1px solid var(--stroke); background: transparent; color: var(--text); padding: 10px 14px; font-size: 13.5px; outline: none; }
+.wb-root .wb-qo-list { max-height: 320px; overflow: auto; }
+.wb-root .wb-qo-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 14px; cursor: pointer; font-size: 12.5px; }
+.wb-root .wb-qo-row.on, .wb-root .wb-qo-row:hover { background: var(--bg-card-hover); }
+.wb-root .wb-qo-name { color: var(--text); font-weight: 600; white-space: nowrap; }
+.wb-root .wb-qo-kind { width: 16px; flex: none; text-align: center; color: var(--accent); font-weight: 700; }
+.wb-root .wb-qo-dir { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.wb-root .wb-qo-empty { padding: 10px 14px; color: var(--text-3); font-size: 12.5px; }
+
+/* ---------------- 状态栏 ---------------- */
+.wb-root .wb-status {
+  flex: none; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 3px 10px; border-top: 1px solid var(--stroke);
+  font-size: 11.5px; color: var(--text-3); background: var(--bg-card);
+}
+.wb-root .wb-status .wb-sep { opacity: .5; }
+.wb-root .wb-status .wb-dirty { color: #d99100; }
+.wb-root .wb-status .wb-dim { color: var(--text-3); }
+
+/* ---------------- 编辑器覆盖层：当前行 / 查找命中 ---------------- */
+/* 覆盖层用纯算术定位，前提是等宽字体 + 20px 行高 + 关闭软换行（与 .wb-hl/.wb-ta 一致） */
+.wb-root .wb-code.wrap .wb-hl, .wb-root .wb-code.wrap .wb-ta { white-space: pre-wrap; }
+.wb-root .wb-curline {
+  position: absolute; left: 0; right: 0; top: 8px; height: 20px; pointer-events: none;
+  background: var(--bg-card-hover); border-left: 2px solid var(--accent); opacity: .75;
+}
+.wb-root .wb-curline.off { opacity: 0; }
+.wb-root .wb-marks { position: absolute; top: 8px; left: 12px; right: 0; bottom: 0; pointer-events: none; overflow: hidden; }
+.wb-root .wb-mark { position: absolute; height: 20px; background: color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 2px; }
+.wb-root .wb-probe {
+  position: absolute; top: -9999px; left: 0; visibility: hidden; white-space: pre;
+  font: 13px/20px "Cascadia Mono", Consolas, monospace;
+}
+.wb-root .wb-gutter div.cur { color: var(--text); font-weight: 700; }
+
+/* ---------------- 查找 / 替换条 ---------------- */
+.wb-root .wb-fb {
+  position: absolute; top: 10px; right: 22px; z-index: 6; width: 340px;
+  background: var(--bg-flyout, var(--bg-window-solid)); border: 1px solid var(--stroke-strong);
+  border-radius: 10px; box-shadow: var(--shadow-flyout, 0 12px 36px rgba(0,0,0,.4)); padding: 8px;
+}
+.wb-root .wb-fb[hidden] { display: none; }
+.wb-root .wb-fb-row { display: flex; align-items: center; gap: 5px; }
+.wb-root .wb-fb-row2 { margin-top: 6px; }
+.wb-root .wb-fb-row2[hidden] { display: none; }
+.wb-root .wb-fb-in {
+  flex: 1; min-width: 0; padding: 4px 8px; font-size: 12.5px; border-radius: 6px;
+  background: var(--bg-input); border: 1px solid var(--stroke); color: var(--text); outline: none;
+}
+.wb-root .wb-fb-in:focus { border-color: var(--accent); }
+.wb-root .wb-fb-togs { display: flex; gap: 2px; }
+.wb-root .wb-fb-tog, .wb-root .wb-fb-btn {
+  padding: 2px 6px; font-size: 11.5px; border-radius: 5px; cursor: pointer;
+  border: 1px solid transparent; background: none; color: var(--text-3); font-family: Consolas, monospace;
+}
+.wb-root .wb-fb-tog:hover, .wb-root .wb-fb-btn:hover { background: var(--bg-card-hover); color: var(--text); }
+.wb-root .wb-fb-tog.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); border-color: var(--accent); }
+.wb-root .wb-fb-count { font-size: 11.5px; color: var(--text-3); min-width: 46px; text-align: right; }
+.wb-root .wb-fb-count.wb-fb-none { color: var(--danger); }
+.wb-root .wb-fb-x { font-size: 14px; }
+
+/* ---------------- 命令面板 ---------------- */
+.wb-root .wb-pal {
+  position: absolute; top: 46px; left: 50%; transform: translateX(-50%); z-index: 8; width: min(520px, 80%);
+  background: var(--bg-flyout, var(--bg-window-solid)); border: 1px solid var(--stroke-strong);
+  border-radius: 10px; box-shadow: var(--shadow-flyout, 0 16px 48px rgba(0,0,0,.5)); overflow: hidden;
+}
+.wb-root .wb-pal[hidden] { display: none; }
+.wb-root .wb-pal-in { width: 100%; border: 0; border-bottom: 1px solid var(--stroke); background: transparent; color: var(--text); padding: 10px 14px; font-size: 13.5px; outline: none; }
+.wb-root .wb-pal-list { max-height: 330px; overflow: auto; }
+.wb-root .wb-pal-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 14px; cursor: pointer; font-size: 12.5px; }
+.wb-root .wb-pal-row.on, .wb-root .wb-pal-row:hover { background: var(--bg-card-hover); }
+.wb-root .wb-pal-title { color: var(--text); flex: 1; }
+.wb-root .wb-pal-hint { color: var(--text-3); font-family: Consolas, monospace; font-size: 11px; }
+.wb-root .wb-pal-empty { padding: 10px 14px; color: var(--text-3); font-size: 12.5px; }
+
+/* ---------------- 面包屑 ---------------- */
+.wb-root .wb-crumbs { display: flex; align-items: center; gap: 2px; flex: none; padding: 3px 10px; border-bottom: 1px solid var(--stroke); background: var(--bg-card); font-size: 11.5px; overflow: hidden; }
+.wb-root .wb-crumbs[hidden] { display: none; }
+.wb-root .wb-crumb { border: 0; background: none; color: var(--text-3); cursor: pointer; padding: 1px 4px; border-radius: 4px; font-size: 11.5px; white-space: nowrap; }
+.wb-root .wb-crumb:hover { background: var(--bg-card-hover); color: var(--text); }
+.wb-root .wb-crumb.last { color: var(--text); font-weight: 600; }
+.wb-root .wb-crumb-sep { color: var(--text-3); opacity: .6; }
+
+/* ---------------- 标签页增强 ---------------- */
+.wb-root .wb-tab-ic { display: inline-flex; align-items: center; opacity: .8; }
+.wb-root .wb-tab.dirty .wb-tab-name { font-style: normal; }
+.wb-root .wb-tab.stale { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent); }
+.wb-root .wb-tab.stale .wb-tab-dirty { color: var(--warn); }
+
+/* ---------------- git 装饰 ---------------- */
+.wb-root .wb-gitdot { width: 12px; flex: none; font-size: 11px; color: var(--warn); text-align: right; }
+.wb-root .wb-node.wb-gm .wb-nname { color: var(--warn); }
+.wb-root .wb-st { cursor: default; }
+.wb-root .wb-st[data-act] { cursor: pointer; }
+.wb-root .wb-st[data-act]:hover { color: var(--text); text-decoration: underline; }
+.wb-root .wb-ok { color: var(--ok); }
+.wb-root .wb-git { color: var(--accent); }
+.wb-root .wb-path { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------------- AI 内联编辑（Ctrl+K）：指令条 + diff 审核 ---------------- */
+.wb-root .wb-ai-bar {
+  position: absolute; top: 8px; left: 10px; right: 10px; z-index: 18;
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  background: var(--bg-window-solid, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
+}
+.wb-root .wb-ai-ic { color: var(--accent); display: inline-flex; flex: none; }
+.wb-root .wb-ai-inp {
+  flex: 1; min-width: 0; background: transparent; border: 0; outline: none;
+  color: var(--text); font: inherit; font-size: 13px;
+}
+.wb-root .wb-ai-inp::placeholder { color: var(--text-3); }
+.wb-root .wb-ai-hint { flex: none; font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
+
+.wb-root .wb-ai-review {
+  position: absolute; inset: 0; z-index: 19; display: flex; flex-direction: column;
+  background: var(--bg-window-solid, var(--bg-card)); outline: none;
+}
+.wb-root .wb-ai-rhead {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  border-bottom: 1px solid var(--stroke); flex: none;
+}
+.wb-root .wb-ai-rtitle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text); }
+.wb-root .wb-ai-note { font-size: 11.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-root .wb-ai-cards { flex: 1; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.wb-root .wb-ai-card { border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; background: var(--bg-card); }
+.wb-root .wb-ai-card.err { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.wb-root .wb-ai-chead { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--stroke); }
+.wb-root .wb-ai-cpath { font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-root .wb-ai-badge { flex: none; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.wb-root .wb-ai-dstatus { font-size: 11.5px; color: var(--danger); }
+.wb-root .wb-ai-cerr { padding: 8px 10px; font-size: 12px; color: var(--danger); }
+.wb-root .wb-ai-diff { max-height: 340px; overflow: auto; font-size: 12px; line-height: 18px; padding: 4px 0; }
+.wb-root .wb-ai-drow { display: flex; gap: 6px; padding: 0 8px; white-space: pre; }
+.wb-root .wb-ai-dno { width: 42px; flex: none; text-align: right; color: var(--text-3); user-select: none; }
+.wb-root .wb-ai-dsign { width: 12px; flex: none; text-align: center; color: var(--text-3); }
+.wb-root .wb-ai-dtxt { flex: 1; min-width: 0; }
+.wb-root .wb-ai-drow.add { background: color-mix(in srgb, var(--ok) 15%, transparent); }
+.wb-root .wb-ai-drow.add .wb-ai-dsign { color: var(--ok); font-weight: 700; }
+.wb-root .wb-ai-drow.del { background: color-mix(in srgb, var(--danger) 13%, transparent); }
+.wb-root .wb-ai-drow.del .wb-ai-dsign { color: var(--danger); font-weight: 700; }
+.wb-root .wb-ai-drow.del .wb-ai-dtxt { color: var(--text-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+.wb-root .wb-ai-drow.ctx { color: var(--text-3); }
+.wb-root .wb-ai-dmore { padding: 4px 10px; color: var(--text-3); font-size: 11.5px; }

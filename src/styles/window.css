@@ -1,0 +1,78 @@
+/* ============ NovaOS 窗口管理器样式 ============ */
+.win {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 320px;
+  min-height: 180px;
+  background: var(--bg-window);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .30);
+  overflow: hidden;
+  outline: none;
+  animation: winOpen .16s ease-out;
+}
+@keyframes winOpen { from { opacity: 0; transform: scale(.965) translateY(8px); } }
+.win.focused { border-color: var(--stroke-strong); box-shadow: var(--shadow-win); }
+.win.maximized {
+  left: 0 !important; top: 0 !important;
+  width: 100vw !important;
+  height: calc(100vh - 48px) !important;
+  border-radius: 0;
+  border-left: 0; border-right: 0; border-bottom: 0;
+}
+
+.win-tb {
+  display: flex; align-items: center; gap: 9px;
+  height: 38px; flex: none; padding: 0 0 0 13px;
+  cursor: default; touch-action: none;
+}
+.win-ic { width: 16px; height: 16px; flex: none; display: flex; }
+.win-ic svg { width: 100%; height: 100%; }
+.win-title {
+  font-size: 12.5px; color: var(--text-2);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  max-width: calc(100% - 160px);
+}
+.win.focused .win-title { color: var(--text); }
+.win-cap { margin-left: auto; display: flex; height: 100%; }
+.cap {
+  width: 45px; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-2); border-radius: 0; transition: background .1s, color .1s;
+}
+.cap:hover { background: var(--bg-card-hover); color: var(--text); }
+.cap-close:hover { background: #e5484d; color: #fff; }
+.win:not(.focused) .cap { opacity: .75; }
+
+.win-body {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+/* 通用兜底：应用根 wrapper 是列方向 flex 项时，默认 min-height:auto 会被内容撑破
+ * （win-body 定高 + overflow:hidden → 超出部分直接裁掉且无法滚动，如设置/音乐窗口）。
+ * 统一允许收缩，让应用自己声明的 overflow 容器接管滚动。 */
+.win-body > * { min-height: 0; }
+
+/* 8 向缩放手柄 */
+.rs { position: absolute; z-index: 6; touch-action: none; }
+.rs-n { top: 0; left: 10px; right: 10px; height: 5px; cursor: ns-resize; }
+.rs-s { bottom: 0; left: 10px; right: 10px; height: 5px; cursor: ns-resize; }
+.rs-e { right: 0; top: 10px; bottom: 10px; width: 5px; cursor: ew-resize; }
+.rs-w { left: 0; top: 10px; bottom: 10px; width: 5px; cursor: ew-resize; }
+.rs-ne { top: 0; right: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+.rs-nw { top: 0; left: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+.rs-se { bottom: 0; right: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+.rs-sw { bottom: 0; left: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+
+/* 应用崩溃卡片 */
+.app-crash { margin: auto; text-align: center; max-width: 440px; padding: 36px 28px; }
+.app-crash-ic { font-size: 42px; margin-bottom: 12px; }
+.app-crash h3 { font-size: 16px; margin-bottom: 8px; }
+.app-crash .row { justify-content: center; }

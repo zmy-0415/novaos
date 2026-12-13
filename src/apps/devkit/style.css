@@ -1,0 +1,47 @@
+/* 应用样式：devkit —— 由 kernel/appstyle 随模块注入 */
+/* ---- 开发者工具箱 ---- */
+.app-devkit { display: flex; height: 100%; overflow: hidden; padding: 0; }
+.dev-layout { display: flex; flex: 1; min-height: 0; width: 100%; }
+.dev-nav { width: 132px; border-right: 1px solid var(--bg-card-hover); padding: 8px 6px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: none; }
+.dev-navbtn { text-align: left; background: transparent; border: 0; color: inherit; padding: 8px 12px; border-radius: 7px; font-size: 13px; cursor: pointer; }
+.dev-navbtn:hover { background: var(--bg-card); }
+.dev-navbtn.on { background: rgba(90,140,255,.22); color: var(--accent); font-weight: 600; }
+.dev-pane { flex: 1; min-width: 0; overflow: hidden; display: flex; }
+.dev-tool { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; flex: 1; min-width: 0; box-sizing: border-box; overflow-x: hidden; overflow-y: auto; }
+.dev-head .dev-title { font-size: 15px; font-weight: 600; }
+.dev-row { display: flex; gap: 8px; align-items: stretch; flex: none; }
+.dev-row.dev-main { flex: 1; min-height: 0; }
+.dev-row.dev-main > .dev-ta, .dev-row.dev-main > .dev-input { height: 100%; }
+.dev-ta { flex: 1; background: var(--bg-code); border: 1px solid var(--stroke-strong); border-radius: 8px; color: inherit; padding: 9px 11px; font-family: Consolas, monospace; font-size: 12.5px; line-height: 1.55; resize: none; }
+.dev-ta.one { flex: 2; }
+.dev-ta.grow { flex: 1; min-height: 120px; }
+.dev-ta.out { background: var(--bg-code-ok); border-color: var(--stroke-strong); }
+.dev-pre { flex: 1; min-height: 120px; background: var(--bg-code); border: 1px solid var(--stroke); border-radius: 8px; padding: 10px 12px; font-size: 12.5px; overflow: auto; margin: 0; white-space: pre-wrap; word-break: break-all; }
+.dev-pre.err { color: var(--danger); }
+.dev-input { background: var(--bg-card); border: 1px solid var(--stroke-strong); border-radius: 6px; padding: 7px 10px; color: inherit; }
+.dev-sep { width: 10px; flex: none; }
+.flex1 { flex: 1; }
+.dev-hl { line-height: 1.8; }
+.dev-hl mark { background: rgba(255,209,102,.35); color: inherit; border-radius: 3px; padding: 0 1px; }
+.dev-match-info { color: var(--ok); margin-bottom: 6px; }
+.dev-match-list { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--stroke-strong); color: var(--text-3); font-size: 11.5px; max-height: 140px; overflow: auto; }
+.hint.ok { color: var(--ok); }
+.hint.err { color: var(--danger); }
+
+/* ---- 开发者工具箱：分类调色板 ---- */
+.dev-palette { width: 252px; flex: none; border-right: 1px solid var(--bg-card-hover); padding: 10px 10px 16px; overflow-y: auto; }
+.dev-psearch { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.dev-pgroup { margin-bottom: 12px; }
+.dev-pgroup-title { font-size: 11px; color: var(--text-3); margin: 6px 2px; letter-spacing: .04em; }
+.dev-pchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dev-chip { background: var(--bg-card); border: 1px solid var(--stroke-strong); color: inherit; border-radius: 6px; padding: 4px 10px; font-size: 12px; line-height: 1.4; cursor: pointer; text-align: left; }
+.dev-chip:hover { background: var(--bg-card-hover); }
+.dev-chip.on { background: rgba(90,140,255,.22); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.dev-seg { display: flex; gap: 6px; flex: none; flex-wrap: wrap; }
+.dev-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
+.dev-out-pre { flex: 1; min-height: 120px; margin: 0; background: var(--bg-code); border: 1px solid var(--stroke-strong); border-radius: 8px; padding: 9px 11px; font-family: Consolas, monospace; font-size: 12.5px; line-height: 1.55; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+.dev-table { border-collapse: collapse; font-size: 12px; }
+.dev-table th, .dev-table td { border: 1px solid var(--stroke-strong); padding: 3px 8px; text-align: left; }
+.dev-scroll { overflow: auto; flex: 1; min-height: 0; }
+   v1.1 新增应用：番茄钟 / Markdown 编辑器 / 轻量表格 / 视频播放器
+   ============================================================ */

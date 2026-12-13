@@ -1,0 +1,19 @@
+/* 应用样式：taskmgr —— 由 kernel/appstyle 随模块注入 */
+/* ---------------- 任务管理器 ---------------- */
+.app-taskmgr { display: flex; flex-direction: column; padding: 12px; gap: 10px; overflow: hidden; }
+.tm-stats { display: flex; gap: 10px; flex: none; }
+.tm-stat {
+  flex: 1; background: var(--bg-card); border: 1px solid var(--stroke); border-radius: var(--radius-lg);
+  padding: 10px 14px;
+}
+.tm-stat-v { font-size: 20px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.tm-stat-t { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.tm-stat-d { font-size: 11px; margin-top: 1px; }
+.tm-table { flex: 1; overflow-y: auto; border: 1px solid var(--stroke); border-radius: var(--radius-lg); }
+.tm-table .table th { background: var(--bg-card); }
+.tm-app { display: flex; align-items: center; gap: 8px; color: var(--text); min-width: 0; }
+.tm-app > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-hot { color: var(--danger); font-weight: 600; }
+.tm-kill { color: var(--danger); }
+.tm-kill:hover { background: rgba(229, 72, 77, .12); color: var(--danger); }
+.tm-foot { display: flex; align-items: center; flex: none; font-size: 12px; color: var(--text-3); }

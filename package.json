@@ -1,0 +1,20 @@
+{
+  "name": "novaos-next",
+  "version": "2.0.0",
+  "description": "NovaOS 2.0 —— 四层架构（内核层/驱动层/系统层/软件层）的浏览器桌面操作系统",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=14"
+  },
+  "scripts": {
+    "start": "powershell -NoProfile -ExecutionPolicy Bypass -File start.ps1",
+    "serve": "node serve.mjs",
+    "check": "node tools/check.mjs",
+    "test": "node tools/check.mjs",
+    "arch": "node tools/test_arch.mjs",
+    "scan": "node tools/arch-scan.mjs",
+    "smoke": "node tools/smoke.mjs",
+    "smoke:browser": "node tools/test_browser.mjs"
+  }
+}

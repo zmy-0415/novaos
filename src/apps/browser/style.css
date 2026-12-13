@@ -1,0 +1,55 @@
+/* 应用样式：browser —— 由 kernel/appstyle 随模块注入 */
+/* ---------------- 浏览器 ---------------- */
+.app-browser { display: flex; flex-direction: column; padding: 0; }
+.br-bar { padding: 8px 10px; border-bottom: 1px solid var(--stroke); background: var(--bg-card); }
+.br-addr { flex: 1; }
+.br-content { flex: 1; min-height: 0; position: relative; background: var(--bg-window-solid); }
+.br-frame { width: 100%; height: 100%; border: none; display: block; }
+.br-tabbar { display: flex; align-items: flex-end; gap: 4px; padding: 6px 8px 0; background: var(--bg-card); border-bottom: 1px solid var(--stroke); }
+.br-tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; scrollbar-width: thin; }
+.br-tab {
+  display: flex; align-items: center; gap: 7px; padding: 6px 10px;
+  max-width: 190px; min-width: 90px; border-radius: 8px 8px 0 0;
+  border: 1px solid transparent; background: transparent; color: var(--text-2);
+  font-size: 12px; cursor: pointer; flex: 0 1 auto;
+}
+.br-tab:hover { background: var(--bg-card-hover); }
+.br-tab.on { background: var(--bg-window-solid); border-color: var(--stroke); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+.br-tab-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.br-tab-x { display: flex; align-items: center; padding: 2px; border-radius: 4px; color: var(--text-3); }
+.br-tab-x:hover { background: var(--bg-card-hover); color: var(--text); }
+.br-status { padding: 6px 12px; border-top: 1px solid var(--stroke); font-size: 11.5px; color: var(--text-3); background: var(--bg-card); }
+.br-loadtip {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 2;
+  padding: 7px 12px; font-size: 12px; color: var(--text-2);
+  background: rgba(232, 163, 61, .14); border-bottom: 1px solid var(--stroke);
+}
+.br-sec { font-size: 11px; color: var(--text-3); letter-spacing: .4px; margin: 14px 0 8px; }
+.br-quicklinks { display: flex; gap: 8px; margin-top: 18px; }
+.br-page { padding: 18px 22px; overflow: auto; height: 100%; }
+.br-pagehead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.br-list { display: flex; flex-direction: column; gap: 2px; }
+.br-hrow { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; font-size: 12.5px; }
+.br-hrow:hover { background: var(--bg-card-hover); }
+.br-hlink { flex: 1; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.br-hlink:hover { color: var(--accent); }
+.br-htime { flex: none; font-size: 11px; }
+.br-hdel, .br-hrow .btn { flex: none; padding: 2px 5px; }
+.br-content { flex: 1; min-height: 0; position: relative; background: var(--bg-window-solid); }
+.br-frame { width: 100%; height: 100%; border: none; display: block; }
+.br-start, .br-blocked {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 14px; padding: 24px;
+}
+.br-logo { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
+.br-logo-nova { color: var(--accent); }
+.br-grid { display: grid; grid-template-columns: repeat(3, 170px); gap: 10px; margin-top: 16px; }
+.br-site {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 16px 10px; border: 1px solid var(--stroke); border-radius: 10px;
+  background: var(--bg-card); color: var(--text); cursor: pointer;
+}
+.br-site:hover { border-color: var(--accent); background: var(--bg-card); }
+.br-site-ic { color: var(--accent); }
+.br-site-url { font-size: 10.5px; }
+.br-warn-ic { color: #e8a33d; }

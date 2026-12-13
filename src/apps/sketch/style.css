@@ -1,0 +1,58 @@
+/* ============ 设计白板（src/apps/sketch） ============
+ * 只用 theme.css 变量；类名 sk- 前缀。
+ */
+.app-sketch {
+  position: relative;
+  display: flex; flex-direction: column;
+  height: 100%; overflow: hidden; user-select: none;
+}
+
+/* ---------------- 头部 ---------------- */
+.app-sketch .sk-head {
+  display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap;
+  padding: 8px 12px; border-bottom: 1px solid var(--stroke); background: var(--bg-card);
+}
+.app-sketch .sk-ic { display: inline-flex; color: var(--accent); }
+.app-sketch .sk-name { font-size: 15px; font-weight: 700; cursor: pointer; }
+.app-sketch .sk-name:hover { color: var(--accent); }
+.app-sketch .sk-sep { width: 1px; height: 20px; background: var(--stroke); margin: 0 2px; }
+.app-sketch .btn.on { background: var(--accent); color: var(--on-accent, #06131c); border-color: transparent; font-weight: 600; }
+
+/* ---------------- 画布 ---------------- */
+.app-sketch .sk-canvas { flex: 1; min-height: 0; overflow: auto; background: var(--bg-window); position: relative; }
+.app-sketch .sk-world {
+  position: relative; width: 2400px; height: 1600px;
+  background-image: radial-gradient(circle, var(--stroke-strong) 1px, transparent 1px);
+  background-size: 20px 20px;
+  contain: layout paint;
+}
+.app-sketch .sk-edges { position: absolute; inset: 0; pointer-events: none; }
+.app-sketch .sk-edges line { stroke: #7d8590; stroke-width: 1.6; }
+.app-sketch .sk-edges .sk-edge-hit { stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.app-sketch .sk-edges .sk-edge.sel line:not(.sk-edge-hit) { stroke: var(--accent); stroke-width: 2.4; }
+.app-sketch .sk-edges .sk-edge-label { fill: var(--text-2); font-size: 11px; }
+.app-sketch .sk-nodes { position: absolute; inset: 0; }
+
+/* ---------------- 节点 ---------------- */
+.app-sketch .sk-node {
+  position: absolute; border: 1.6px solid var(--stroke-strong);
+  display: flex; align-items: center; justify-content: center;
+  cursor: grab; transition: box-shadow .1s;
+}
+.app-sketch .sk-node:active { cursor: grabbing; }
+.app-sketch .sk-rect { border-radius: 9px; }
+.app-sketch .sk-ellipse { border-radius: 50%; }
+.app-sketch .sk-diamond { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.app-sketch .sk-note { border-radius: 3px; box-shadow: 3px 4px 10px rgba(0,0,0,.18); }
+.app-sketch .sk-text { border-color: transparent !important; }
+.app-sketch .sk-node.sel { box-shadow: 0 0 0 2.5px var(--accent); z-index: 3; }
+.app-sketch .sk-node.src { box-shadow: 0 0 0 2.5px var(--ok); z-index: 3; }
+.app-sketch .sk-node-t {
+  max-width: 92%; text-align: center; font-size: 13px; line-height: 1.45; color: var(--text);
+  overflow: hidden; white-space: pre-wrap; word-break: break-all; outline: none; cursor: text;
+  user-select: text; -webkit-user-select: text;
+}
+.app-sketch .sk-note .sk-node-t { font-size: 12.5px; color: #3d3a2a; }
+
+/* ---------------- 底部 ---------------- */
+.app-sketch .sk-foot { flex: none; padding: 5px 12px; border-top: 1px solid var(--stroke); background: var(--bg-card); min-height: 24px; }

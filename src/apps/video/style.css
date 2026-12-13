@@ -1,0 +1,29 @@
+/* 应用样式：video —— 由 kernel/appstyle 随模块注入 */
+/* ---------------- 视频播放器 ---------------- */
+.app-video { display: flex; background: #14161c; color: #e7eaf0; }
+.vd-side { width: 200px; flex: none; border-right: 1px solid #262b38; display: flex; flex-direction: column; background: #181b24; }
+.vd-side-head { display: flex; align-items: center; gap: 6px; padding: 9px 10px 7px; }
+.vd-side-title { font-size: 12.5px; font-weight: 600; color: #aab3c5; }
+.vd-refresh { width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.vd-list { flex: 1; overflow-y: auto; padding: 4px 6px; display: flex; flex-direction: column; gap: 2px; }
+.vd-list-empty { padding: 18px 12px; font-size: 12px; color: #8b94a7; }
+.vd-item {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: none; background: none;
+  color: #cfd6e4; font-size: 12.5px; text-align: left; border-radius: 6px; cursor: pointer; width: 100%;
+}
+.vd-item:hover { background: #232838; color: #fff; }
+.vd-item.on { background: #2b3550; color: #fff; }
+.vd-item-ic { display: inline-flex; opacity: .75; flex: none; }
+.vd-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vd-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.vd-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; background: #000; }
+.vd-player { width: 100%; height: 100%; outline: none; }
+.vd-empty { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 10px; color: #5c6478; font-size: 13px; pointer-events: none; }
+.vd-empty-ic { opacity: .5; }
+.vd-empty-t { font-size: 15px; font-weight: 600; color: #8b94a7; }
+.vd-empty-d { font-size: 12px; }
+.vd-bar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid #262b38; background: #181b24; }
+.vd-title { font-size: 12px; color: #9aa4b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-video .btn { background: #232838; color: #dfe5f1; border: 1px solid #303850; }
+.app-video .btn:hover { background: #2d3550; }
+.app-video .btn.primary { background: var(--accent); color: #fff; }

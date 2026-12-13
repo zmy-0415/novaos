@@ -1,0 +1,182 @@
+/* ============ Git 工作台（src/apps/gitkit） ============
+ * 只用 theme.css 已有变量；全部限定在 .app-gitkit 作用域，类名 gk- 前缀。
+ */
+
+.app-gitkit {
+  display: flex; flex-direction: column;
+  height: 100%; overflow: hidden; user-select: none;
+}
+
+/* ---------------- 顶部仓库栏 ---------------- */
+.app-gitkit .gk-bar {
+  display: flex; align-items: center; gap: 8px; flex: none;
+  padding: 8px 10px; border-bottom: 1px solid var(--stroke); background: var(--bg-card);
+}
+.app-gitkit .gk-bar-label { font-size: 12px; color: var(--text-3); flex: none; }
+.app-gitkit .gk-repo { flex: 1 1 260px; min-width: 160px; font-size: 12.5px; }
+.app-gitkit .gk-pick { flex: none; width: auto; max-width: 230px; font-size: 12px; }
+.app-gitkit .gk-bar .btn { padding: 5px 10px; font-size: 12.5px; white-space: nowrap; }
+.app-gitkit .gk-bar.is-busy { opacity: .72; }
+.app-gitkit .gk-pill {
+  flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 3px 9px; border-radius: 999px; font-size: 11.5px;
+  background: var(--bg-card-hover); color: var(--text-3); border: 1px solid var(--stroke);
+}
+.app-gitkit .gk-pill.ok { color: var(--ok); border-color: var(--ok); }
+.app-gitkit .gk-pill.bad { color: var(--danger); border-color: var(--danger); }
+
+/* ---------------- 页签 ---------------- */
+.app-gitkit .gk-tabs { display: flex; gap: 2px; padding: 0 10px; flex: none; border-bottom: 1px solid var(--stroke); background: var(--bg-card); }
+.app-gitkit .gk-tab {
+  border: 0; background: none; cursor: pointer; font: inherit; font-size: 12.5px;
+  color: var(--text-3); padding: 7px 12px 6px; border-bottom: 2px solid transparent;
+}
+.app-gitkit .gk-tab:hover { color: var(--text-2); }
+.app-gitkit .gk-tab.on { color: var(--text); border-bottom-color: var(--accent); }
+
+.app-gitkit .gk-panes { flex: 1; min-height: 0; position: relative; }
+.app-gitkit .gk-pane { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; }
+
+/* ---------------- 通用列表行 ---------------- */
+.app-gitkit .gk-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 0 10px; }
+.app-gitkit .gk-row {
+  display: flex; align-items: center; gap: 8px; padding: 4px 12px;
+  font-size: 12.5px; color: var(--text-2); cursor: default;
+}
+.app-gitkit .gk-row:hover { background: var(--bg-card-hover); }
+.app-gitkit .gk-row.is-head { color: var(--text); }
+.app-gitkit .gk-row.is-conflict { color: var(--danger); }
+.app-gitkit .gk-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 12px; }
+.app-gitkit .gk-code { flex: none; width: 34px; color: var(--text-3); font-size: 11.5px; letter-spacing: .5px; }
+.app-gitkit .gk-chk { flex: none; width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
+.app-gitkit .gk-badge { flex: none; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--stroke); color: var(--text-3); }
+.app-gitkit .gk-badge.green { color: var(--ok); border-color: var(--ok); }
+.app-gitkit .gk-badge.amber { color: var(--warn); border-color: var(--warn); }
+.app-gitkit .gk-badge.red { color: var(--danger); border-color: var(--danger); }
+.app-gitkit .gk-badge.gray { color: var(--text-3); }
+.app-gitkit .gk-empty { padding: 18px 14px; font-size: 12.5px; }
+
+/* ---------------- 变更 ---------------- */
+.app-gitkit .gk-ch-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px 4px; flex: none; }
+.app-gitkit .gk-ch-head .btn.sm { padding: 4px 9px; font-size: 12px; }
+.app-gitkit .gk-ch-hint { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-gitkit .gk-commit {
+  flex: none; display: flex; gap: 8px; align-items: flex-end;
+  padding: 8px 12px 10px; border-top: 1px solid var(--stroke); background: var(--bg-card);
+}
+.app-gitkit .gk-msg { flex: 1; min-width: 0; resize: vertical; min-height: 52px; font-size: 12.5px; line-height: 1.5; user-select: text; }
+.app-gitkit .gk-commit-btns { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.app-gitkit .gk-commit-btns .btn { font-size: 12.5px; white-space: nowrap; }
+.app-gitkit .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.app-gitkit .btn.danger { color: var(--danger); border-color: var(--danger); }
+
+/* ---------------- 差异 ---------------- */
+.app-gitkit .gk-df-head {
+  display: flex; align-items: center; gap: 8px; flex: none;
+  padding: 8px 12px; border-bottom: 1px solid var(--stroke);
+}
+.app-gitkit .gk-df-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text); }
+.app-gitkit .gk-seg-wrap { display: flex; flex: none; border: 1px solid var(--stroke); border-radius: var(--radius); overflow: hidden; }
+.app-gitkit .gk-seg { border: 0; background: none; color: var(--text-3); font: inherit; font-size: 12px; padding: 3px 10px; cursor: pointer; }
+.app-gitkit .gk-seg.on { background: var(--bg-card-hover); color: var(--text); }
+.app-gitkit .gk-df-head .btn.sm { padding: 4px 9px; font-size: 12px; }
+.app-gitkit .gk-df-body { flex: 1; min-height: 0; overflow: auto; padding: 6px 0 20px; font-size: 12px; line-height: 1.55; user-select: text; }
+.app-gitkit .gk-df-file {
+  display: flex; gap: 8px; align-items: baseline; margin: 8px 12px 3px; padding: 3px 0;
+  font-size: 12px; color: var(--text); border-bottom: 1px solid var(--stroke);
+}
+.app-gitkit .gk-df-count { font-size: 11.5px; }
+.app-gitkit .gk-df-count.add { color: var(--ok); }
+.app-gitkit .gk-df-count.del { color: var(--danger); }
+.app-gitkit .gk-df-line { display: flex; gap: 8px; padding: 0 12px; white-space: pre-wrap; word-break: break-word; }
+.app-gitkit .gk-df-line.hunk { color: var(--tok-key); background: var(--bg-code); }
+.app-gitkit .gk-df-line.add { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--text); }
+.app-gitkit .gk-df-line.del { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--text); }
+.app-gitkit .gk-df-line.msg { color: var(--warn); font-style: italic; }
+.app-gitkit .gk-df-line.ctx { color: var(--text-2); }
+.app-gitkit .gk-df-no { flex: none; width: 76px; text-align: right; color: var(--text-3); font-size: 11px; user-select: none; }
+.app-gitkit .gk-df-txt { flex: 1; min-width: 0; }
+
+/* ---------------- 日志 ---------------- */
+.app-gitkit .gk-lg-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; flex: none; border-bottom: 1px solid var(--stroke); }
+.app-gitkit .gk-count { flex: none; width: auto; font-size: 12px; }
+.app-gitkit .gk-lg-head .input[type=text] { flex: 1; min-width: 80px; font-size: 12.5px; }
+.app-gitkit .gk-lg-head .btn.sm { padding: 4px 8px; font-size: 12px; }
+.app-gitkit .gk-lg-hint { flex: none; font-size: 11.5px; }
+.app-gitkit .gk-lg-split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(120px, 42%) 1fr; }
+.app-gitkit .gk-lg-list { border-bottom: 1px solid var(--stroke); }
+.app-gitkit .gk-lg-colhead {
+  display: grid; grid-template-columns: 74px 118px 110px 1fr; gap: 8px; padding: 4px 12px;
+  font-size: 11px; color: var(--text-3); border-bottom: 1px solid var(--stroke); position: sticky; top: 0; background: var(--bg-card);
+}
+.app-gitkit .gk-lg-row {
+  display: grid; grid-template-columns: 74px 118px 110px 1fr; gap: 8px; padding: 4px 12px;
+  font-size: 12px; color: var(--text-2); cursor: pointer; align-items: baseline;
+}
+.app-gitkit .gk-lg-row:hover { background: var(--bg-card-hover); }
+.app-gitkit .gk-lg-row.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); }
+.app-gitkit .gk-lg-sha { color: var(--tok-num); font-size: 11.5px; }
+.app-gitkit .gk-lg-date, .app-gitkit .gk-lg-author { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 11.5px; }
+.app-gitkit .gk-lg-subj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.app-gitkit .gk-lg-detail { flex: 1; min-height: 0; overflow: auto; padding: 6px 0 20px; font-size: 12px; user-select: text; }
+.app-gitkit .gk-lg-tools { display: flex; gap: 6px; padding: 6px 12px; flex-wrap: wrap; }
+.app-gitkit .gk-lg-tools .btn.sm { padding: 3px 9px; font-size: 11.5px; }
+.app-gitkit .gk-stat { display: flex; gap: 10px; padding: 2px 12px 8px; font-size: 11.5px; color: var(--text-3); }
+.app-gitkit .gk-lg-meta { margin: 0 12px 8px; padding: 8px 10px; border-radius: var(--radius); background: var(--bg-code); color: var(--text-2); font: inherit; white-space: pre-wrap; word-break: break-word; }
+.app-gitkit .gk-lg-diff > .gk-df-line { padding-left: 12px; }
+
+/* ---------------- 分支 ---------------- */
+.app-gitkit .gk-br-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; flex: none; border-bottom: 1px solid var(--stroke); }
+.app-gitkit .gk-br-head .btn.sm { padding: 4px 9px; font-size: 12px; }
+.app-gitkit .gk-br-hint { flex: 1; min-width: 0; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-gitkit .gk-br-group { padding: 10px 12px 3px; font-size: 11px; color: var(--text-3); letter-spacing: .4px; }
+.app-gitkit .gk-br-mark { flex: none; width: 14px; color: var(--accent); font-size: 10px; }
+.app-gitkit .gk-br-date { flex: none; width: 78px; text-align: right; font-size: 11px; }
+.app-gitkit .gk-br-acts { flex: none; display: flex; gap: 5px; }
+.app-gitkit .gk-br-acts .btn.sm { padding: 2px 8px; font-size: 11.5px; }
+
+/* ---------------- 任务 ---------------- */
+.app-gitkit .gk-tk-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px 1fr; }
+.app-gitkit .gk-tk-side { min-height: 0; overflow: auto; padding: 8px 10px 16px; border-right: 1px solid var(--stroke); background: var(--bg-card); }
+.app-gitkit .gk-side-title { margin: 10px 0 5px; font-size: 11px; color: var(--text-3); letter-spacing: .4px; }
+.app-gitkit .gk-side-title:first-child { margin-top: 0; }
+.app-gitkit .gk-script {
+  display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left; cursor: pointer;
+  border: 1px solid var(--stroke); border-radius: var(--radius); background: none; color: inherit;
+  font: inherit; padding: 5px 8px; margin-bottom: 5px;
+}
+.app-gitkit .gk-script:hover { border-color: var(--accent); background: var(--bg-card-hover); }
+.app-gitkit .gk-script-name { font-size: 12.5px; color: var(--text); }
+.app-gitkit .gk-script-cmd { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-gitkit .gk-presets { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.app-gitkit .gk-preset { display: flex; align-items: center; gap: 4px; }
+.app-gitkit .gk-preset-run {
+  flex: 1; min-width: 0; text-align: left; cursor: pointer; font: inherit; font-size: 12px;
+  border: 1px solid var(--stroke); border-radius: var(--radius); background: none; color: var(--text-2);
+  padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.app-gitkit .gk-preset-run:hover { border-color: var(--accent); color: var(--text); }
+.app-gitkit .gk-preset-x { flex: none; cursor: pointer; border: 0; background: none; color: var(--text-3); padding: 2px; }
+.app-gitkit .gk-preset-x:hover { color: var(--danger); }
+.app-gitkit .gk-preset-add { margin-top: 2px; align-self: flex-start; padding: 3px 9px; font-size: 11.5px; }
+
+.app-gitkit .gk-tk-main { min-height: 0; display: flex; flex-direction: column; }
+.app-gitkit .gk-tk-runbar { display: flex; gap: 6px; padding: 8px 10px; flex: none; border-bottom: 1px solid var(--stroke); }
+.app-gitkit .gk-tk-input { flex: 1; min-width: 0; font-size: 12.5px; }
+.app-gitkit .gk-tk-runbar .btn { font-size: 12.5px; white-space: nowrap; }
+.app-gitkit .gk-tk-conwrap { flex: 1; min-height: 0; overflow: auto; background: var(--bg-code); padding: 6px 0 10px; }
+.app-gitkit .gk-console { margin: 0; font-size: 11.8px; line-height: 1.5; color: var(--text-2); user-select: text; }
+.app-gitkit .gk-cline { white-space: pre-wrap; word-break: break-word; padding: 0 12px; }
+.app-gitkit .gk-cline.is-cmd { color: var(--accent-strong); margin-top: 6px; }
+.app-gitkit .gk-cline.is-err { color: var(--danger); }
+.app-gitkit .gk-cline.is-warn { color: var(--warn); }
+.app-gitkit .gk-cline.is-ok { color: var(--ok); }
+.app-gitkit .gk-tk-hist { flex: none; padding: 5px 12px; font-size: 11px; border-top: 1px solid var(--stroke); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------------- 桥接不可用 ---------------- */
+.app-gitkit .gk-offline {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 30px; text-align: center;
+}
+.app-gitkit .gk-offline-title { font-size: 15px; color: var(--text); }
+.app-gitkit .gk-offline .hint { max-width: 460px; line-height: 1.7; }

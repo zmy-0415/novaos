@@ -1,0 +1,22 @@
+/* 应用样式：snake —— 由 kernel/appstyle 随模块注入 */
+/* ---------------- 贪吃蛇 ---------------- */
+.app-snake { display: flex; flex-direction: column; padding: 12px; gap: 10px; align-items: center; }
+.snake-top { width: 100%; }
+.snake-score { font-size: 16px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.snake-best { color: var(--text-2); }
+.snake-wrap { position: relative; }
+.snake-canvas { display: block; border-radius: 10px; border: 1px solid var(--stroke); background: #101418; box-shadow: 0 4px 18px rgba(0,0,0,.18); }
+.snake-overlay {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(5, 8, 12, .72); border-radius: 10px; animation: fadeIn .15s;
+}
+.snake-overlay[hidden] { display: none; }
+.snake-panel {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 26px 34px; min-width: 260px;
+}
+.snake-title { font-size: 16px; font-weight: 700; color: var(--text); text-align: center; }
+.snake-stats { display: flex; gap: 22px; }
+.snake-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.snake-stat b { font-size: 22px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.snake-stat span { font-size: 11px; }
