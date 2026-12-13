@@ -13,3 +13,7 @@ desktop.ini
 *.log
 tools/_probe*
 tools/_scan*
+
+# 本机凭据与浏览器自动化脚本
+.ghconfig/
+.ego/
