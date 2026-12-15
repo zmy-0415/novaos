@@ -24,7 +24,7 @@ const SECTIONS = [
   ['ai', 'AI 服务', 'sparkle'],
   ['system', '系统', 'monitor'],
   ['users', '用户', 'users'],
-  ['sound', '声音', 'image'],
+  ['sound', '声音', 'volume'],
 ];
 const PAGES = {
   personal: pagePersonal, apps: pageApps, ai: pageAI,

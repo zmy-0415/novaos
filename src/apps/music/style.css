@@ -28,6 +28,6 @@
 .mu-now-title { font-size: 16px; font-weight: 600; color: var(--text); }
 .mu-vis { width: 100%; border-radius: 10px; background: linear-gradient(180deg, #0d1220, #0a0e14); border: 1px solid var(--stroke); }
 .mu-ctrl { justify-content: center; gap: 10px; }
-.mu-play { width: 46px; height: 46px !important; border-radius: 50% !important; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(76, 194, 255, .35); }
+.mu-play { width: 46px; height: 46px !important; border-radius: 50% !important; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent); }
 .mu-seek { flex: 1; }
 .mu-vol { width: 160px; }

@@ -9,13 +9,13 @@
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
   border: 1px solid var(--stroke);
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .30);
+  border-radius: 12px;
+  box-shadow: var(--shadow-win-idle, 0 14px 36px rgba(0, 0, 0, .34));
   overflow: hidden;
   outline: none;
-  animation: winOpen .16s ease-out;
+  animation: winOpen .18s var(--ease, ease-out);
 }
-@keyframes winOpen { from { opacity: 0; transform: scale(.965) translateY(8px); } }
+@keyframes winOpen { from { opacity: 0; transform: scale(.97) translateY(8px); } }
 .win.focused { border-color: var(--stroke-strong); box-shadow: var(--shadow-win); }
 .win.maximized {
   left: 0 !important; top: 0 !important;
@@ -27,26 +27,28 @@
 
 .win-tb {
   display: flex; align-items: center; gap: 9px;
-  height: 38px; flex: none; padding: 0 0 0 13px;
+  height: 40px; flex: none; padding: 0 0 0 14px;
   cursor: default; touch-action: none;
 }
+html[data-theme="dark"] .win-tb { background: linear-gradient(180deg, rgba(255, 255, 255, .035), transparent 80%); }
 .win-ic { width: 16px; height: 16px; flex: none; display: flex; }
 .win-ic svg { width: 100%; height: 100%; }
 .win-title {
-  font-size: 12.5px; color: var(--text-2);
+  font-size: 12.5px; font-weight: 500; letter-spacing: .1px; color: var(--text-2);
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   max-width: calc(100% - 160px);
 }
 .win.focused .win-title { color: var(--text); }
 .win-cap { margin-left: auto; display: flex; height: 100%; }
 .cap {
-  width: 45px; height: 100%;
+  width: 46px; height: 100%;
   display: flex; align-items: center; justify-content: center;
   color: var(--text-2); border-radius: 0; transition: background .1s, color .1s;
 }
 .cap:hover { background: var(--bg-card-hover); color: var(--text); }
-.cap-close:hover { background: #e5484d; color: #fff; }
-.win:not(.focused) .cap { opacity: .75; }
+.cap:focus-visible { outline-offset: -3px; }
+.cap-close:hover { background: var(--danger); color: #fff; }
+.win:not(.focused) .cap { opacity: .7; }
 
 .win-body {
   flex: 1; min-height: 0;

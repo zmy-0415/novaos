@@ -98,6 +98,11 @@ class ProcessManager {
     } catch (e) { console.warn('[proc] saveSession', e); }
   }
 
+  /** 退出/隐藏标签页前立即拍一次会话快照（跳过 500ms 防抖窗口） */
+  flushSession() {
+    try { this._saveSession.now(); } catch (e) { console.warn('[proc] flushSession', e); }
+  }
+
   /** 惰性装载本次开机可消费的会话条目（含工作区编号） */
   _loadSessionPool() {
     if (this._sessionPool) return this._sessionPool;

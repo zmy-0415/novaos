@@ -17,14 +17,14 @@ useStyle(import.meta.url);
 
 const COLS = [
   { key: 'app', label: '进程', sortable: true },
-  { key: 'pid', label: 'PID', num: true },
-  { key: 'cpu', label: 'CPU', num: true, sortable: true },
-  { key: 'mem', label: '内存', num: true, sortable: true },
-  { key: 'state', label: '状态' },
+  { key: 'pid', label: 'PID', num: true, sortable: true },
   { key: 'wins', label: '窗口', num: true, sortable: true },
+  { key: 'dom', label: '界面节点', num: true, sortable: true },
+  { key: 'state', label: '状态' },
   { key: 'up', label: '运行时长', num: true, sortable: true },
   { key: 'act', label: '' },
 ];
+const STATE_LABEL = { running: '运行中', starting: '启动中', crashed: '已崩溃', stopped: '已停止' };
 
 export default {
   id: 'taskmgr',
@@ -34,9 +34,8 @@ export default {
   setup(ctx) {
     const { win } = ctx;
     let timer = null;
-    const jitter = new Map();   // pid → 伪 CPU 波动基线
-    let sortKey = 'cpu';
-    let sortAsc = false;
+    let sortKey = 'app';
+    let sortAsc = true;
 
     const statsEl = el('div', { class: 'tm-stats' });
     const tableWrap = el('div', { class: 'tm-table' });
@@ -46,11 +45,13 @@ export default {
     win.body.classList.add('app-taskmgr');
     win.body.append(statsEl, tableWrap, foot);
 
-    function fakeCpu(pid) {
-      if (!jitter.has(pid)) jitter.set(pid, Math.random() * 4);
-      const base = jitter.get(pid);
-      jitter.set(pid, Math.max(0, Math.min(38, base + (Math.random() - 0.5) * 3)));
-      return jitter.get(pid);
+    /** 窗口正文的 DOM 节点总数：真实、可排序；沙箱应用只统计到 iframe 宿主节点 */
+    function domNodes(p) {
+      let n = 0;
+      for (const w of p.windows) {
+        try { n += 1 + (w.body?.querySelectorAll('*').length || 0); } catch { /* 窗口已关闭 */ }
+      }
+      return n;
     }
 
     /* 浏览器 JS 堆内存（Chrome 系可用），拿不到就不装样子 */
@@ -64,6 +65,7 @@ export default {
       const cells = [
         { t: '进程', v: String(list.length), d: '运行中的应用' },
         { t: '已运行', v: fmtDuration(env.uptimeMs()), d: '自本次开机' },
+        { t: '界面节点', v: String(list.reduce((s, r) => s + r.dom, 0)), d: '全部窗口 DOM 元素' },
         heap ? { t: 'JS 堆内存', v: fmtBytes(heap), d: 'performance.memory' } : null,
       ].filter(Boolean);
       for (const c of cells) {
@@ -79,8 +81,7 @@ export default {
         p,
         app: p.app.title,
         pid: p.pid,
-        cpu: fakeCpu(p.pid),
-        mem: p.mem || 0,
+        dom: domNodes(p),
         state: p.state,
         wins: p.windows.length,
         up: Date.now() - p.startedAt,
@@ -113,15 +114,16 @@ export default {
       thead.append(htr);
       const tbody = el('tbody');
       for (const r of list) {
-        const hot = r.cpu > 20;
         tbody.append(el('tr', null,
           el('td', null, el('span', { class: 'tm-app' },
             el('span', { html: appIcon(r.p.app.id, 16) }), el('span', { text: r.app }))),
           el('td', { class: 'num', text: String(r.pid) }),
-          el('td', { class: 'num ' + (hot ? 'tm-hot' : ''), text: `${r.cpu.toFixed(1)}%` }),
-          el('td', { class: 'num', text: r.mem ? fmtBytes(r.mem) : '—' }),
-          el('td', null, el('span', { class: 'chip ' + (r.state === 'running' ? 'ok' : 'warn'), text: r.state === 'running' ? '运行中' : '已挂起' })),
           el('td', { class: 'num', text: String(r.wins) }),
+          el('td', { class: 'num', text: r.dom ? String(r.dom) : '—' }),
+          el('td', null, el('span', {
+            class: 'chip ' + (r.state === 'running' ? 'ok' : r.state === 'crashed' ? 'bad' : 'warn'),
+            text: STATE_LABEL[r.state] || r.state,
+          })),
           el('td', { class: 'num', text: fmtDuration(r.up) }),
           el('td', null, el('button', { class: 'btn sm ghost tm-kill', text: '结束', onclick: () => kill(r.p) })),
         ));

@@ -201,7 +201,8 @@ check('MD：空输入安全', renderMarkdown('') === '' && renderMarkdown(null) 
     return a?._builtin && typeof a.load === 'function' && typeof a.setup !== 'function';
   });
   check('注册表：新应用同样为懒加载元数据（开机不加载）', lazyOk);
-  check('注册表：内置应用总数 = 27', registry.list().filter(a => a._builtin).length === 27);
+  const { BUILTIN } = await import('../src/apps/catalog.js');
+  check(`注册表：内置应用总数 = ${BUILTIN.length}`, registry.list().filter(a => a._builtin).length === BUILTIN.length);
   /* 四个新应用模块可独立加载且符合应用契约 */
   for (const id of ['pomodoro', 'markdown', 'sheet', 'video']) {
     const mod = await import(`../src/apps/${id}/app.js`);

@@ -3,7 +3,7 @@
    类名一律 lv- 前缀并限定在 .app-logview 作用域内。 */
 .app-logview {
   --lv-font: 13px;
-  --lv-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  --lv-mono: var(--font-mono);
   display: flex;
   flex-direction: column;
   background: var(--bg-window);

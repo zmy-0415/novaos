@@ -8,7 +8,7 @@ import { ipc } from '../../kernel/bus.js';
 import { users } from '../services/users.js';
 import { settings } from '../services/settings.js';
 import { notify } from '../services/notify.js';
-import { wallpaperStyle } from './wallpapers.js';
+import { wallpaperStyle, wallpaperTone, sampleWallpaperTone } from './wallpapers.js';
 import {
   openPath, importFiles, deleteToTrash, renameWithPrompt, setClip, pasteInto,
 } from '../services/fileops.js';
@@ -49,7 +49,19 @@ class Desktop {
   }
 
   applyWallpaper() {
-    this.wall.style.background = wallpaperStyle(settings.all());
+    const data = settings.all();
+    this.wall.style.background = wallpaperStyle(data);
+    /* 图标配色跟随壁纸底色而不是主题：深色壁纸配浅字、浅色壁纸配深字。
+       自定义图片异步采样平均亮度，采样完成前按 dark 渲染，避免出现"看不见的图标"。 */
+    this.root.dataset.tone = wallpaperTone(data);
+    if (data.wallpaper === 'custom' && data.customWallpaper) {
+      const src = data.customWallpaper;
+      sampleWallpaperTone(src, tone => {
+        if (settings.get('wallpaper') === 'custom' && settings.get('customWallpaper') === src) {
+          this.root.dataset.tone = tone;
+        }
+      });
+    }
   }
 
   async render() {

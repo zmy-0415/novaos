@@ -47,6 +47,11 @@ export function initHotkeys() {
 
     // Alt+Tab / Alt+Q 任务切换（浏览器内 Alt+Tab 可能被操作系统优先捕获，Alt+Q 为备用键）
     if (k === 'Alt') altHeld = true;
+    // Ctrl+Alt+Tab → 任务视图（跨工作区窗口总览）；不抢占 Alt+Tab 切换器
+    if (e.ctrlKey && e.altKey && k === 'Tab') {
+      if (!e.repeat) { e.preventDefault(); ipc.emit('shell/toggle-taskview'); }
+      return;
+    }
     if (altHeld && (k === 'Tab' || k === 'q' || k === 'Q')) {
       e.preventDefault();
       /* 切换器已打开时每次按下都向前推进一格：按住不放（repeat）与松开再按（新按键）行为一致，
@@ -85,6 +90,18 @@ export function initHotkeys() {
     if (e.ctrlKey && e.altKey && k === 'Delete') {
       e.preventDefault();
       import('./apps.js').then(m => m.registry.launch('taskmgr'));
+      return;
+    }
+    // Ctrl+Shift+Esc → 任务管理器（Windows 习惯键位）
+    if (e.ctrlKey && e.shiftKey && (k === 'Escape' || k === 'Esc')) {
+      e.preventDefault();
+      import('./apps.js').then(m => m.registry.launch('taskmgr'));
+      return;
+    }
+    // Ctrl+Alt+T → 终端（Linux 习惯键位）
+    if (e.ctrlKey && e.altKey && (k === 't' || k === 'T')) {
+      e.preventDefault();
+      import('./apps.js').then(m => m.registry.launch('terminal'));
       return;
     }
 

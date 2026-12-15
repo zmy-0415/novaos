@@ -264,9 +264,15 @@ export default {
       const q = query.toLowerCase();
       const list = q ? rows.filter(r => r.node.name.toLowerCase().includes(q)) : rows;
       for (const r of list) filesEl.append(itemEl(r));
-      if (!list.length) filesEl.append(el('div', { class: 'ex-empty' },
-        el('div', { class: 'ex-empty-ic', html: cwd === '@trash' ? appIcon('trash', 64) : appIcon('explorer', 64) }),
-        el('div', { class: 'hint', text: listError ? `无法读取此目录：${listError}` : query ? '没有匹配的项目' : cwd === '@trash' ? '回收站是空的' : '此文件夹为空' })));
+      if (!list.length) {
+        const title = listError ? `无法读取此目录：${listError}`
+          : query ? '没有匹配的项目' : cwd === '@trash' ? '回收站是空的' : '此文件夹为空';
+        const hint = listError ? '' : query ? '换个关键词试试' : cwd === '@trash' ? '删除的文件会先保留在这里' : '可从其它目录拖入或粘贴文件';
+        filesEl.append(el('div', { class: 'ex-empty' },
+          el('div', { class: 'ex-empty-ic', html: cwd === '@trash' ? appIcon('trash', 64) : appIcon('explorer', 64) }),
+          el('div', { class: 'ex-empty-t', text: title }),
+          hint ? el('div', { class: 'hint', text: hint }) : null));
+      }
     }
 
     function renderStatus() {

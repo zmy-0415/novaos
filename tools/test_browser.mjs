@@ -48,6 +48,26 @@ try {
   check('埋点：bootPerf.modules 记录的是真实模块耗时', perf && perf.modules > 5 && perf.modules < 5000, JSON.stringify(perf));
   check('埋点：开机总耗时在 5s 内（回归护栏）', perf && perf.interactive < 5000, JSON.stringify(perf));
 
+  /* 应用显隐回归：全局 [hidden] 必须压过面板自己的 display:flex（编辑器查找栏曾常驻显示） */
+  const findBar = await page.evaluate(`
+    const { registry } = await import('/src/system/services/apps.js');
+    const p = await registry.launch('editor');
+    await new Promise(r => setTimeout(r, 400));
+    const win = p && p.windows[p.windows.length - 1];
+    const bar = win?.el.querySelector('.ed-find');
+    const ta = win?.el.querySelector('.ed-area');
+    const before = bar ? getComputedStyle(bar).display : 'missing';
+    ta?.focus();
+    ta?.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }));
+    const after = bar ? getComputedStyle(bar).display : 'missing';
+    win?.el.querySelector('.ed-find input')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    const closed = bar ? getComputedStyle(bar).display : 'missing';
+    return { before, after, closed };
+  `);
+  check('编辑器：查找栏默认隐藏、Ctrl+F 打开、Esc 关闭',
+    findBar.before === 'none' && findBar.after === 'flex' && findBar.closed === 'none', JSON.stringify(findBar));
+
   /* 沙箱应用：写包 → 扫描 → 启动 → 断言 iframe 与 RPC 往返 */
   const guest = [
     "export default {", "  id: 'smoke-sbx',", "  title: '冒烟沙箱',", "  async setup(ctx) {",
@@ -110,6 +130,12 @@ try {
     const win = p && p.windows[p.windows.length - 1];
     if (!win) return { err: '工作台未启动' };
     const root = win.el.querySelector('.wb-root');
+    const emptyEdit = win.el.querySelector('.wb-empty-edit');
+    const editWrap = win.el.querySelector('.wb-editwrap');
+    const initial = {
+      empty: emptyEdit ? getComputedStyle(emptyEdit).display : 'missing',
+      edit: editWrap ? getComputedStyle(editWrap).display : 'missing',
+    };
     const chips = [...win.el.querySelectorAll('.wb-chip')].map(c => c.textContent.trim());
     root.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true }));
     await new Promise(r => setTimeout(r, 200));
@@ -123,8 +149,10 @@ try {
     await new Promise(r => setTimeout(r, 500));
     const tabs = [...win.el.querySelectorAll('.wb-tab')].map(t => t.textContent.trim());
     await vfs.rm(dir, { toTrash: false });
-    return { chips, rows, tabs };
+    return { chips, rows, tabs, initial };
   `);
+  check('工作台：未打开文件时只显示空引导，不露出空编辑区',
+    symJump.initial?.empty === 'flex' && symJump.initial?.edit === 'none', JSON.stringify(symJump.initial));
   check('工作台：package.json scripts 渲染成一键芯片',
     Array.isArray(symJump.chips) && symJump.chips.includes('dev') && symJump.chips.includes('test'), JSON.stringify(symJump));
   check('工作台：@ 检索命中项目符号', Array.isArray(symJump.rows) && symJump.rows.some(r => /bootApp/.test(r)), JSON.stringify(symJump));

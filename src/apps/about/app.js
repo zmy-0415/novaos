@@ -20,7 +20,7 @@ useStyle(import.meta.url);
 export default {
   id: 'about',
   title: '关于 NovaOS',
-  width: 560, height: 540,
+  width: 560, height: 600,
   resizable: false,
 
   setup(ctx) {
@@ -33,7 +33,7 @@ export default {
         el('div', { class: 'ab-logo', html: appIcon('about', 84) }),
         el('h2', { class: 'ab-title' }, el('span', { class: 'ab-nova' }, 'Nova'), 'OS'),
         el('div', { class: 'ab-verline' },
-          el('span', { class: 'chip accent', text: 'v1.0.0' }),
+          el('span', { class: 'chip accent', text: 'v2.0.0' }),
           el('span', { class: 'chip', text: '零依赖 · 原生 JavaScript' }, ),
           el('span', { class: 'chip', text: '本地运行 · 不上传数据' }),
         ),

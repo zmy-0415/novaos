@@ -12,7 +12,7 @@
 }
 .ed-btn:hover { background: var(--bg-card-hover); color: var(--text); }
 .ed-find {
-  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px; flex-wrap: wrap;
   background: var(--bg-card); border-bottom: 1px solid var(--stroke);
 }
 .ed-find .input { height: 28px; }

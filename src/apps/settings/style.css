@@ -10,7 +10,8 @@
 .set-nav-item {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
   border: none; background: none; color: var(--text-2); font-size: 13px;
-  border-radius: 7px; cursor: pointer; text-align: left; transition: all .12s;
+  border-radius: 8px; cursor: pointer; text-align: left;
+  transition: background var(--dur-fast, .12s), color var(--dur-fast, .12s), box-shadow var(--dur-fast, .12s);
 }
 .set-nav-item:hover { background: var(--bg-card-hover); color: var(--text); }
 .set-nav-item.on { background: var(--bg-card); color: var(--accent); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
@@ -20,7 +21,7 @@
 .set-row {
   display: flex; align-items: center; gap: 12px;
   padding: 10px 14px; background: var(--bg-card); border: 1px solid var(--stroke);
-  border-radius: 8px; margin-bottom: 8px; font-size: 13px; flex-wrap: wrap;
+  border-radius: 10px; margin-bottom: 8px; font-size: 13px; flex-wrap: wrap;
   transition: border-color .12s;
 }
 .set-row:hover { border-color: var(--stroke-strong); }
@@ -29,21 +30,34 @@
 .seg-btn {
   border: none; background: none; color: var(--text-2); font-size: 12.5px;
   padding: 5px 14px; border-radius: 6px; cursor: pointer;
+  transition: background var(--dur-fast, .12s), color var(--dur-fast, .12s);
 }
-.seg-btn.on { background: var(--accent); color: #04121f; font-weight: 600; }
+.seg-btn:hover { color: var(--text); }
+.seg-btn.on { background: var(--accent); color: var(--on-accent, #06131c); font-weight: 600; }
 .set-accents { display: flex; gap: 8px; flex-wrap: wrap; }
-.set-accent { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
-.set-accent.on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+.set-accent { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: transform .15s var(--ease, ease), box-shadow .15s; }
+.set-accent:hover { transform: scale(1.12); }
+.set-accent.on { border-color: var(--bg-window-solid); box-shadow: 0 0 0 2px var(--accent); }
 .set-wall-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .set-wall {
-  width: 120px; height: 68px; border-radius: 8px; border: 2px solid var(--stroke);
+  width: 120px; height: 68px; border-radius: 10px; border: 2px solid var(--stroke);
   cursor: pointer; position: relative; overflow: hidden;
+  transition: transform .15s var(--ease, ease), border-color .15s, box-shadow .15s;
 }
-.set-wall:hover { border-color: var(--accent); }
-.set-wall.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--bg-card); }
+.set-wall:hover { border-color: var(--accent); transform: translateY(-1px); }
+.set-wall.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.set-wall.on::after {
+  content: "✓"; position: absolute; top: 5px; right: 5px;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent, #06131c);
+  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
+}
 .set-wall-name {
-  position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px;
-  font-size: 10.5px; color: #fff; background: rgba(0,0,0,.45); text-align: left;
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 5px;
+  font-size: 10.5px; font-weight: 500; color: #fff; text-align: left;
+  background: linear-gradient(0deg, rgba(0, 0, 0, .62), transparent);
+  white-space: nowrap;
 }
 .set-avatar { width: 44px; height: 44px; flex: none; }
 .set-user-name { font-size: 14.5px; font-weight: 600; }

@@ -85,7 +85,10 @@ export default {
       el('button', { class: 'btn', text: '下一个', onclick: findNext }),
       el('button', { class: 'btn', text: '替换', onclick: replaceOne }),
       el('button', { class: 'btn', text: '全部替换', onclick: replaceAll }),
-      el('button', { class: 'btn', html: icon('chrome-close', 10), onclick: () => { findBar.hidden = true; } }),
+      el('button', {
+        class: 'btn', title: '关闭 (Esc)', html: icon('chrome-close', 10),
+        onclick: () => { findBar.hidden = true; area.focus(); },
+      }),
     );
 
     const status = el('div', { class: 'ed-status' });
@@ -406,7 +409,12 @@ export default {
       area.value = area.value.split(q).join(r);
       bump();
     }
-    findInput.addEventListener('keydown', e => { if (e.key === 'Enter') findNext(); });
+    for (const inp of [findInput, repInput]) {
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { findNext(); return; }
+        if (e.key === 'Escape') { findBar.hidden = true; area.focus(); }
+      });
+    }
 
     /* ---------- 关闭保护 ---------- */
     const onCloseRequest = async () => {

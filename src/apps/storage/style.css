@@ -1,0 +1,47 @@
+/* NovaOS 应用样式：存储检查器 */
+.app-storage { display: flex; flex-direction: column; gap: 10px; padding: 12px; overflow: hidden; }
+.st-head { display: flex; align-items: center; gap: 10px; flex: none; }
+.st-path { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-content { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+.st-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; flex: none; }
+.st-card { background: var(--bg-card); border: 1px solid var(--stroke); border-radius: var(--radius-lg); padding: 12px 14px; min-width: 0; }
+.st-card-v { font-size: 20px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-card-t { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.st-card-d { font-size: 11px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-panel { background: var(--bg-card); border: 1px solid var(--stroke); border-radius: var(--radius-lg); padding: 12px 14px; flex: none; }
+.st-panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.st-panel-head .hint { font-weight: 400; margin-left: auto; }
+.st-kv { display: flex; flex-direction: column; gap: 6px; }
+.st-kv-row { display: flex; align-items: baseline; gap: 10px; font-size: 12px; color: var(--text-2); }
+.st-kv-k { color: var(--text-3); min-width: 78px; }
+.st-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-toolbar { display: flex; align-items: center; gap: 8px; flex: none; }
+.st-search { flex: 0 1 340px; }
+.st-count { margin-left: auto; white-space: nowrap; }
+.st-split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(250px, .85fr); gap: 10px; flex: 1; min-height: 0; }
+.st-tablewrap { border: 1px solid var(--stroke); border-radius: var(--radius-lg); background: var(--bg-card); overflow: auto; min-height: 180px; }
+.st-table { width: 100%; font-size: 12px; }
+.st-table th, .st-table td { padding: 6px 10px; white-space: nowrap; }
+.st-table th { position: sticky; top: 0; z-index: 1; background: var(--bg-window-solid); }
+.st-table tbody tr { cursor: pointer; }
+.st-table tbody tr.on { background: var(--accent-soft); }
+.st-table td:first-child { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+.st-json {
+  margin: 0; padding: 12px; min-height: 120px; overflow: auto;
+  background: var(--bg-code); border: 1px solid var(--stroke); border-radius: var(--radius-lg);
+  color: var(--text); font-family: var(--font-mono); font-size: 11.5px; line-height: 1.55;
+  white-space: pre-wrap; word-break: break-word; user-select: text;
+}
+.st-detail { max-height: 100%; }
+.st-empty { padding: 18px 10px; text-align: center; }
+.st-snaps { display: flex; flex-direction: column; gap: 6px; }
+.st-snap {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  background: var(--bg-card); border: 1px solid var(--stroke); border-radius: 8px;
+  font-size: 12px; color: var(--text-2);
+}
+.st-snap-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; color: var(--text); }
+@media (max-width: 720px) {
+  .st-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-split { grid-template-columns: 1fr; }
+}

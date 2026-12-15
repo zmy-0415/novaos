@@ -53,7 +53,7 @@ export function evalExpr(src) {
 export default {
   id: 'calculator',
   title: '计算器',
-  width: 330, height: 470,
+  width: 330, height: 540,
   resizable: false,
 
   setup(ctx) {
@@ -98,6 +98,10 @@ export default {
     }
     function renderHist() {
       histEl.innerHTML = '';
+      if (!hist.length) {
+        histEl.append(el('div', { class: 'hint calc-hist-empty', text: '暂无计算记录' }));
+        return;
+      }
       for (const h of hist) {
         histEl.append(el('div', { class: 'calc-hist-row mono', text: h, onclick: () => { expr = h.split(' = ')[1] ?? ''; refresh(); } }));
       }
@@ -134,6 +138,7 @@ export default {
     win.el.addEventListener('keydown', keyHandler);
 
     refresh();
+    renderHist();
     return { destroy() {} };
   },
 };

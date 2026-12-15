@@ -52,6 +52,7 @@ const suites = [
   ['终端（路径/管道/补全纯函数）', 'test_terminal.mjs'],
   ['日志检视器拆分（loader/query/渲染片段）', 'test_logview_lib.mjs'],
   ['驱动层（端口契约 / NetError / 宿主协议 / PBKDF2）', 'test_drivers.mjs'],
+  ['功能优化（开始菜单命令 / 壁纸循环 / 设置与会话落盘）', 'test_features.mjs'],
   ['静态完整性（导入可解析 / 页面引用 / SW 清单 / manifest）', 'test_static.mjs'],
 ];
 

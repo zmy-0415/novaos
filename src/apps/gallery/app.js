@@ -102,12 +102,14 @@ export default {
       viewer.classList.remove('is-open');
       grid.style.display = '';
       grid.innerHTML = '';
+      grid.classList.toggle('empty', !list.length);
       label.textContent = `${dir} · ${list.length} 张图片`;
       win.setTitle('相册');
       if (!list.length) {
         grid.append(el('div', { class: 'gal-empty' },
-          el('div', { html: icon('image', 56) }),
-          el('div', { class: 'hint', text: '此目录中没有图片，可将图片拖入资源管理器导入' })));
+          el('div', { class: 'gal-empty-ic', html: icon('image', 56) }),
+          el('div', { class: 'gal-empty-t', text: '还没有图片' }),
+          el('div', { class: 'hint', text: '把图片拖入资源管理器导入，或保存到「图片」目录' })));
         return;
       }
       list.forEach((n, i) => {

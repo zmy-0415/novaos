@@ -1,0 +1,33 @@
+/* NovaOS 应用样式：事件监视器 */
+.app-ipcmon { display: flex; flex-direction: column; gap: 10px; padding: 12px; overflow: hidden; }
+.im-head { display: flex; align-items: center; gap: 8px; flex: none; }
+.im-filter { flex: 0 1 300px; }
+.im-stat { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.im-main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(270px, .75fr); gap: 10px; flex: 1; min-height: 0; }
+.im-panel { background: var(--bg-card); border: 1px solid var(--stroke); border-radius: var(--radius-lg); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.im-left { min-height: 0; }
+.im-panel-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 12.5px; font-weight: 600; color: var(--text); border-bottom: 1px solid var(--stroke); flex: none; }
+.im-panel-head .hint { font-weight: 400; margin-left: auto; }
+.im-stream { flex: 1; overflow: auto; padding: 4px; }
+.im-row { display: grid; grid-template-columns: 94px minmax(90px, .55fr) minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 11.5px; }
+.im-row:hover { background: var(--bg-card-hover); }
+.im-row.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.im-time { color: var(--text-3); font-size: 11px; white-space: nowrap; }
+.im-ch { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.im-sum { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.im-empty { padding: 24px 10px; text-align: center; }
+.im-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.im-side > .im-panel { flex: 1; }
+.im-json { margin: 0; padding: 10px 12px; overflow: auto; flex: 1; min-height: 90px; background: var(--bg-code); font-family: var(--font-mono); font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; user-select: text; color: var(--text); }
+.im-detail-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.im-detail-meta { padding: 6px 12px 0; min-height: 16px; font-size: 11px; }
+.im-channels { flex: 1; overflow: auto; padding: 4px; }
+.im-chrow { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 11.5px; }
+.im-chrow:hover { background: var(--bg-card-hover); }
+.im-chrow.on { background: var(--accent-soft); }
+.im-ch-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.im-ch-n { min-width: 24px; text-align: right; color: var(--text-3); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .im-main { grid-template-columns: 1fr; }
+  .im-side { display: none; }
+}

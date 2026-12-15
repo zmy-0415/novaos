@@ -346,7 +346,8 @@ check('normalize：非数组 = 最小权限空数组', JSON.stringify(perms.norm
   await vfs.write('/apps/安静的应用.js', `export default { id: 'app-quiet', title: '安静', setup() { return {}; } }`);
   await registry.loadUserApps();
   check('无权限声明的用户应用可正常安装', !!registry.get('app-quiet'));
-  check('应用总数正确', registry.list().length === 27 + 1 + 1);   // 27 内置 + 侦察兵 + 安静
+  const { BUILTIN } = await import('../src/apps/catalog.js');
+  check('应用总数正确', registry.list().length === BUILTIN.length + 1 + 1);   // 全部内置 + 侦察兵 + 安静
 }
 
 console.log(fail === 0 ? '\nSECURITY 测试全部通过' : `\n${fail} 项失败`);

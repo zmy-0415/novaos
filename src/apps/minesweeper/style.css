@@ -2,7 +2,7 @@
 /* ---------------- 扫雷 ---------------- */
 .app-mines { display: flex; flex-direction: column; padding: 10px; gap: 8px; overflow: auto; }
 .ms-top { justify-content: space-between; }
-.ms-panel { display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: auto; }
+.ms-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; overflow: auto; flex: 1; min-height: 0; }
 .ms-hud {
   display: flex; align-items: center; justify-content: space-between;
   gap: 18px; padding: 6px 14px; background: var(--bg-card);

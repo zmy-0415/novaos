@@ -9,6 +9,7 @@ import { settings } from '../services/settings.js';
 import { showMenu } from '../sdk/menu.js';
 import { openPath } from '../services/fileops.js';
 import { searchContent } from '../services/search.js';
+import { matchCommands } from './commands.js';
 import { avatarSvg as avatar } from '../sdk/icons.js';
 
 class StartMenu {
@@ -18,11 +19,15 @@ class StartMenu {
 
     this.searchInput = el('input', {
       class: 'sm-input',
-      placeholder: '搜索应用、文件和设置',
+      placeholder: '搜索应用、文件、设置与命令',
       oninput: () => this._search(),
       onkeydown: e => {
-        if (e.key === 'Enter') { this.root.querySelector('.sm-hit')?.click(); }
-        if (e.key === 'Escape') this.close();
+        if (e.isComposing) return;   // 中文输入法候选期间不抢回车/方向键
+        if (e.key === 'ArrowDown') { e.preventDefault(); this._moveNav(1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); this._moveNav(-1); }
+        else if (e.key === 'Enter') {
+          if (this._navIdx >= 0 || this.searchInput.value.trim()) { e.preventDefault(); this._activateNav(); }
+        } else if (e.key === 'Escape') { e.preventDefault(); this.close(); }
       },
     });
     const search = el('div', { class: 'sm-search' }, el('span', { class: 'sm-search-ic', html: icon('search', 14) }), this.searchInput);
@@ -30,6 +35,8 @@ class StartMenu {
     this.pinned = el('div', { class: 'sm-pinned' });
     this.results = el('div', { class: 'sm-results', hidden: true });
     this.body = el('div', { class: 'sm-body' }, this.pinned, this.results);
+    this._navItems = [];
+    this._navIdx = -1;
 
     /* 用户按钮：头像/昵称随登录用户变化，抽成 renderUser() 供 user-changed 刷新 */
     this.userBtn = el('button', { class: 'sm-user', onclick: () => this._launch('settings', { section: 'users' }) });
@@ -64,17 +71,40 @@ class StartMenu {
     this.renderPinned();
   }
 
-  open(focusSearch = false) {
+  open() {
     ipc.emit('shell/close-popups');
+    this.renderPinned();          // 最近使用可能已变化
     this.root.classList.add('open');
+    this.searchInput.value = '';
     this._search();
-    if (focusSearch) setTimeout(() => this.searchInput.focus(), 60);
-    else this.searchInput.value = '', this._search();
+    /* 无论鼠标点开始按钮还是快捷键唤起，都自动聚焦搜索框：开门即可打字或用方向键选择 */
+    setTimeout(() => this.searchInput.focus(), 60);
   }
   close() { this.root.classList.remove('open'); }
   toggle() { this.root.classList.contains('open') ? this.close() : this.open(); }
 
   _launch(id, args) { registry.launch(id, args); this.close(); }
+
+  /* ---------- 键盘导航：方向键移动高亮，Enter 执行，Esc 关闭 ---------- */
+  _bindNav() {
+    const box = this.searchInput.value.trim() ? this.results : this.pinned;
+    this._navItems = [...box.querySelectorAll('.sm-app, .sm-file, .sm-cmd, .sm-recent-item')];
+    this._navIdx = -1;
+  }
+  _moveNav(step) {
+    if (!this._navItems.length) return;
+    const prev = this._navItems[this._navIdx];
+    if (prev) prev.classList.remove('kb');
+    if (this._navIdx < 0) this._navIdx = step > 0 ? 0 : this._navItems.length - 1;
+    else this._navIdx = (this._navIdx + step + this._navItems.length) % this._navItems.length;
+    const cur = this._navItems[this._navIdx];
+    cur.classList.add('kb');
+    cur.scrollIntoView?.({ block: 'nearest' });
+  }
+  _activateNav() {
+    const item = this._navIdx >= 0 ? this._navItems[this._navIdx] : this._navItems[0];
+    item?.click();
+  }
 
   /** 底部用户按钮内容（头像 + 昵称），随当前登录用户变化 */
   renderUser() {
@@ -92,6 +122,7 @@ class StartMenu {
     if (!q) {
       this.pinned.hidden = false;
       this.results.hidden = true;
+      this._bindNav();
       return;
     }
     this.pinned.hidden = true;
@@ -99,12 +130,14 @@ class StartMenu {
     this.results.innerHTML = '';
 
     const apps = registry.list().filter(m => m.title.toLowerCase().includes(q));
+    const cmds = matchCommands(q);
     const files = vfs.search(q, '/', 8);                       // 文件名：全盘
     const contents = searchContent(q, { limit: 5 })            // 内容：文本文件行匹配
       .filter(r => !files.some(f => f.node.id === r.node.id)); // 已在文件名结果里的不再重复
 
-    if (!apps.length && !files.length && !contents.length) {
+    if (!apps.length && !cmds.length && !files.length && !contents.length) {
       this.results.append(el('div', { class: 'sm-empty', text: `没有与 “${this.searchInput.value}” 匹配的结果` }));
+      this._bindNav();
       return;
     }
     if (apps.length) {
@@ -117,6 +150,24 @@ class StartMenu {
         ));
       }
       this.results.append(grid);
+    }
+    if (cmds.length) {
+      this.results.append(el('div', { class: 'sm-group', text: '命令' }));
+      const list = el('div', { class: 'sm-cmds' });
+      for (const c of cmds) {
+        list.append(el('button', {
+          class: 'sm-cmd',
+          title: c.title,
+          onclick: () => c.run({
+            launch: (id, args) => this._launch(id, args),
+            close: () => this.close(),
+          }),
+        },
+          el('span', { class: 'sm-cmd-ic', html: icon(c.icon, 16) }),
+          el('span', { class: 'sm-cmd-title', text: c.title }),
+        ));
+      }
+      this.results.append(list);
     }
     if (files.length) {
       this.results.append(el('div', { class: 'sm-group', text: '文件' }));
@@ -152,12 +203,27 @@ class StartMenu {
       }
       this.results.append(list);
     }
-    /* Enter 打开首条结果：不再只认文件命中，应用/内容命中时回车同样有效 */
-    this.results.querySelector('button')?.classList.add('sm-hit');
+    this._bindNav();
   }
 
   renderPinned() {
     this.pinned.innerHTML = '';
+    const recent = settings.get('recentApps', []).filter(id => registry.get(id)).slice(0, 6);
+    if (recent.length) {
+      this.pinned.append(el('div', { class: 'sm-group', text: '最近使用' }));
+      const row = el('div', { class: 'sm-recent' });
+      for (const id of recent) {
+        const mod = registry.get(id);
+        row.append(el('button', {
+          class: 'sm-recent-item', title: mod.title,
+          onclick: () => this._launch(id),
+        },
+          el('span', { class: 'sm-recent-ic', html: appIcon(id, 20) }),
+          el('span', { class: 'sm-recent-name', text: mod.title }),
+        ));
+      }
+      this.pinned.append(row);
+    }
     this.pinned.append(el('div', { class: 'sm-group', text: '全部应用' }));
     const grid = el('div', { class: 'sm-grid' });
     for (const m of registry.list()) {

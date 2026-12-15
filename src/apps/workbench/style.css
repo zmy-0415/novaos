@@ -70,9 +70,13 @@
 
 /* ---------------- 编辑区 ---------------- */
 .wb-root .wb-empty-edit {
-  flex: 1; display: flex; align-items: center; justify-content: center;
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 20px; text-align: center;
   color: var(--text-3); font-size: 13px;
 }
+.wb-root .wb-empty-ic { display: flex; opacity: .45; }
+.wb-root .wb-empty-t { font-size: 13.5px; color: var(--text-2); }
+.wb-root .wb-empty-d { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; }
 .wb-root .wb-editwrap[hidden], .wb-root .wb-empty-edit[hidden], .wb-root .wb-stop[hidden] { display: none; }
 .wb-root .wb-editwrap { flex: 1; display: flex; min-height: 0; position: relative; }
 .wb-root .wb-gutter {

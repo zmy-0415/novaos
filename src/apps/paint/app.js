@@ -114,6 +114,7 @@ export default {
       }
     }
     const btnSave = el('button', { class: 'btn primary', text: '保存到图片', onclick: save });
+    const actions = el('div', { class: 'paint-actions' }, btnUndo, btnRedo, btnClear, btnSave);
 
     win.body.classList.add('app-paint');
     win.body.append(
@@ -124,7 +125,7 @@ export default {
         el('span', { class: 'paint-sep' }),
         sizeInput, sizeLabel,
         el('span', { class: 'grow' }),
-        btnUndo, btnRedo, btnClear, btnSave,
+        actions,
       ),
       el('div', { class: 'paint-wrap' }, canvas),
     );

@@ -25,6 +25,7 @@ class Taskbar {
     const center = el('div', { class: 'tb-center' },
       el('button', { class: 'tb-btn tb-start', title: '开始 (Meta)', html: appIcon('about', 20), onclick: () => ipc.emit('shell/toggle-start') }),
       el('button', { class: 'tb-btn tb-search', title: '搜索', html: icon('search', 16), onclick: () => ipc.emit('shell/open-start-search') }),
+      el('button', { class: 'tb-btn tb-taskview', title: '任务视图 (Ctrl+Alt+Tab)', html: icon('taskview', 17), onclick: () => ipc.emit('shell/toggle-taskview') }),
       this.appsEl,
     );
 
@@ -58,9 +59,13 @@ class Taskbar {
     this.root.append(el('div', { class: 'tb-inner' }, center, tray));
 
     /* 事件订阅 */
-    ipc.on('sys/window', ({ type }) => {
+    ipc.on('sys/window', ({ type, win }) => {
       this.renderApps();
-      if (type === 'workspace') this.renderWs();
+      if (type === 'workspace') {
+        this.renderWs();
+        settings.set('activeWorkspace', wm.current);
+      }
+      if (type === 'open' && win?.appId) this._rememberRecent(win.appId);
     });
     ipc.on('sys/notify-list', items => {
       this.bellBadge.hidden = items.length === 0;
@@ -112,6 +117,14 @@ class Taskbar {
 
   _tick() {
     syncClock(this.clockHm, this.clockD);
+  }
+
+  /** 记录最近使用的应用（供开始菜单顶部展示；只保留最近 8 个，避免设置文件无限增长） */
+  _rememberRecent(appId) {
+    const prev = settings.get('recentApps', []);
+    const next = [appId, ...prev.filter(id => id !== appId)].slice(0, 8);
+    if (next.length === prev.length && next.every((id, i) => id === prev[i])) return;
+    settings.set('recentApps', next);
   }
 
   renderApps() {

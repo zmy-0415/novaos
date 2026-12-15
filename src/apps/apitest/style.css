@@ -63,7 +63,7 @@
 .app-apitest .api-mtag {
   flex: none; font-size: 10px; font-weight: 700; min-width: 34px; text-align: center;
   padding: 1px 4px; border-radius: 4px; background: var(--bg-input); color: var(--text-2);
-  font-family: "Cascadia Mono", Consolas, monospace;
+  font-family: var(--font-mono);
 }
 .app-apitest .api-m-get { color: var(--ok); }
 .app-apitest .api-m-post { color: var(--warn); }

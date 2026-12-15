@@ -1,0 +1,35 @@
+/* NovaOS 应用样式：性能监视器 */
+.app-perfmon { display: flex; flex-direction: column; gap: 10px; padding: 12px; overflow: auto; }
+.pf-head { display: flex; align-items: center; gap: 8px; flex: none; }
+.pf-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.pf-title-ic { display: flex; color: var(--accent); }
+.pf-status { margin-right: 4px; white-space: nowrap; }
+.pf-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; flex: none; }
+.pf-card { background: var(--bg-card); border: 1px solid var(--stroke); border-radius: var(--radius-lg); padding: 11px 14px; min-width: 0; }
+.pf-card-v { font-size: 19px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-card-t { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.pf-card-d { font-size: 11px; margin-top: 1px; }
+.pf-panel { background: var(--bg-card); border: 1px solid var(--stroke); border-radius: var(--radius-lg); padding: 12px 14px; min-width: 0; }
+.pf-panel-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 9px; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.pf-panel-head .hint { font-weight: 400; margin-left: auto; }
+.pf-graph { flex: none; }
+.pf-bars { display: flex; align-items: flex-end; gap: 3px; height: 68px; padding: 4px 2px 0; border-bottom: 1px solid var(--stroke); }
+.pf-bar { flex: 1 1 0; min-width: 2px; max-width: 14px; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #1f2937)); opacity: .85; }
+.pf-bars-empty { margin: auto; color: var(--text-3); font-size: 12px; }
+.pf-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; flex: none; }
+.pf-boot-total { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+.pf-segbar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--bg-input); margin-bottom: 10px; }
+.pf-seg { display: block; height: 100%; background: var(--accent); }
+.pf-seg:nth-child(2) { background: color-mix(in srgb, var(--accent) 72%, #fff); }
+.pf-seg:nth-child(3) { background: #a78bfa; }
+.pf-seg:nth-child(4) { background: #34d399; }
+.pf-boot-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--text-2); }
+.pf-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.pf-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
+.pf-env-row { display: flex; align-items: baseline; gap: 10px; font-size: 12px; padding: 3px 0; color: var(--text-2); }
+.pf-env-k { color: var(--text-3); min-width: 74px; flex: none; }
+.pf-env-v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .pf-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-grid { grid-template-columns: 1fr; }
+}

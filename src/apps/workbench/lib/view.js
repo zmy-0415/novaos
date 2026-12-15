@@ -26,9 +26,16 @@ export function createView({ hasTabs = () => true } = {}) {
   const marksEl = el('div', { class: 'wb-marks' });
   const curLineEl = el('div', { class: 'wb-curline' });
   const taEl = el('textarea', { class: 'wb-ta', spellcheck: 'false', wrap: 'off' });
-  const emptyEl = el('div', { class: 'wb-empty-edit', text: '从左侧目录树选择文件开始编辑（Ctrl+P 找文件 · Ctrl+Shift+P 命令面板）' });
+  const emptyEl = el('div', { class: 'wb-empty-edit' },
+    el('div', { class: 'wb-empty-ic', html: icon('file-text', 44) }),
+    el('div', { class: 'wb-empty-t', text: '从左侧目录树选择文件开始编辑' }),
+    el('div', { class: 'wb-empty-d hint' },
+      el('span', { class: 'kbd', text: 'Ctrl+P' }), el('span', { text: '找文件' }),
+      el('span', { class: 'kbd', text: 'Ctrl+Shift+P' }), el('span', { text: '命令面板' })),
+  );
   const codeEl = el('div', { class: 'wb-code' }, curLineEl, marksEl, hlEl, taEl);
-  const editWrap = el('div', { class: 'wb-editwrap' }, gutterEl, codeEl);
+  /* 首次打开还没有标签：编辑区必须先隐藏，否则空状态和空编辑区会各占半屏 */
+  const editWrap = el('div', { class: 'wb-editwrap', hidden: true }, gutterEl, codeEl);
   const statusEl = el('div', { class: 'wb-status' });
 
   /* 覆盖层定位靠"等宽 + 固定行高"算，字体变化时重新量一次字符宽 */

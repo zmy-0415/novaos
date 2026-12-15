@@ -28,7 +28,7 @@ const SITES = [
   { name: 'Bing 搜索', url: 'https://www.bing.com', ic: 'search' },
   { name: '网易云音乐', url: 'https://music.163.com', ic: 'music' },
   { name: '中国天气网', url: 'https://www.weather.com.cn', ic: 'sun' },
-  { name: '产品生命周期', url: 'https://pma-int2.sinolifeamc.com', ic: 'sinolifeamc' },
+  { name: '产品生命周期', url: 'https://pma-int2.sinolifeamc.com', ic: 'external' },
 ];
 
 /* X-Frame-Options 拦截站：这些站点设置了同源嵌入限制，直连 iframe 会被 Chrome 拒显。
@@ -96,7 +96,7 @@ async function saveJson(name, data) {
 export default {
   id: 'browser',
   title: 'Nova 浏览器',
-  width: 1000, height: 660,
+  width: 1000, height: 700,
 
   setup(ctx) {
     const { win } = ctx;

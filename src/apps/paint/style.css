@@ -1,7 +1,9 @@
 /* 应用样式：paint —— 由 kernel/appstyle 随模块注入 */
 /* ---------------- 画图 ---------------- */
 .app-paint { display: flex; flex-direction: column; padding: 8px 10px; gap: 8px; }
-.paint-bar { flex-wrap: wrap; gap: 10px; }
+.paint-bar { flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.paint-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+.paint-actions .btn { height: 30px; padding: 0 12px; }
 .paint-tool {
   width: 30px; height: 30px; border: none; background: none; color: var(--text-2);
   border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
@@ -10,7 +12,7 @@
 .paint-tool.on { background: color-mix(in srgb, var(--accent) 18%, var(--bg-card)); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .paint-sep { width: 1px; height: 22px; background: var(--stroke); flex: none; }
 .paint-swatches { display: flex; gap: 4px; flex-wrap: wrap; }
-.paint-swatch { width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(255,255,255,.25); cursor: pointer; }
+.paint-swatch { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--stroke-strong); cursor: pointer; }
 .paint-swatch:hover { transform: scale(1.15); }
 .paint-swatch.on { box-shadow: 0 0 0 2px var(--bg-window-solid), 0 0 0 3.5px var(--accent); }
 .paint-color { width: 34px; height: 28px; padding: 0; border: 1px solid var(--stroke); background: var(--bg-card); border-radius: 6px; cursor: pointer; }

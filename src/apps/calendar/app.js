@@ -23,7 +23,7 @@ const EVENTS_PATH = '/system/calendar.json';
 export default {
   id: 'calendar',
   title: '日历',
-  width: 700, height: 540,
+  width: 760, height: 560,
 
   setup(ctx) {
     const { win } = ctx;
@@ -192,7 +192,12 @@ export default {
       dayList.innerHTML = '';
       const k = key(selected);
       const list = events[k] || [];
-      if (!list.length) { dayList.append(el('div', { class: 'hint', text: '这一天暂无事项' })); return; }
+      if (!list.length) {
+        dayList.append(el('div', { class: 'cal-empty' },
+          el('span', { class: 'cal-empty-ic', html: icon('clock', 36) }),
+          el('div', { class: 'hint', text: '这一天暂无事项' })));
+        return;
+      }
       list.forEach(ev => {
         dayList.append(el('div', { class: 'cal-event' },
           el('span', { class: 'cal-event-dot' }),

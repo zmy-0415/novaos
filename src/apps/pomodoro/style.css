@@ -7,9 +7,9 @@
   background: var(--bg-card); color: var(--text-2); border-radius: 8px; cursor: pointer;
 }
 .pomo-tab:hover { color: var(--text); background: var(--bg-card-hover); }
-.pomo-tab.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.pomo-tab.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .pomo-stage { text-align: center; padding: 6px 0 2px; }
-.pomo-time { font-size: 54px; font-weight: 700; letter-spacing: 2px; line-height: 1.2; }
+.pomo-time { font-size: 54px; font-weight: 700; letter-spacing: 2px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .pomo-time.pomo-running { color: var(--accent); }
 .pomo-bar { height: 6px; border-radius: 3px; background: var(--bg-input); margin: 12px auto 10px; width: 86%; overflow: hidden; }
 .pomo-bar-in { height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .25s linear; }

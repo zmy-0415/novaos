@@ -5,7 +5,7 @@
 .dev-nav { width: 132px; border-right: 1px solid var(--bg-card-hover); padding: 8px 6px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: none; }
 .dev-navbtn { text-align: left; background: transparent; border: 0; color: inherit; padding: 8px 12px; border-radius: 7px; font-size: 13px; cursor: pointer; }
 .dev-navbtn:hover { background: var(--bg-card); }
-.dev-navbtn.on { background: rgba(90,140,255,.22); color: var(--accent); font-weight: 600; }
+.dev-navbtn.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .dev-pane { flex: 1; min-width: 0; overflow: hidden; display: flex; }
 .dev-tool { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; flex: 1; min-width: 0; box-sizing: border-box; overflow-x: hidden; overflow-y: auto; }
 .dev-head .dev-title { font-size: 15px; font-weight: 600; }
@@ -36,7 +36,7 @@
 .dev-pchips { display: flex; flex-wrap: wrap; gap: 6px; }
 .dev-chip { background: var(--bg-card); border: 1px solid var(--stroke-strong); color: inherit; border-radius: 6px; padding: 4px 10px; font-size: 12px; line-height: 1.4; cursor: pointer; text-align: left; }
 .dev-chip:hover { background: var(--bg-card-hover); }
-.dev-chip.on { background: rgba(90,140,255,.22); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.dev-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .dev-seg { display: flex; gap: 6px; flex: none; flex-wrap: wrap; }
 .dev-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
 .dev-out-pre { flex: 1; min-height: 120px; margin: 0; background: var(--bg-code); border: 1px solid var(--stroke-strong); border-radius: 8px; padding: 9px 11px; font-family: Consolas, monospace; font-size: 12.5px; line-height: 1.55; overflow: auto; white-space: pre-wrap; word-break: break-all; }

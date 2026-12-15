@@ -84,3 +84,4 @@
   align-items: center; justify-content: center; gap: 10px; color: var(--text-3);
   grid-column: 1 / -1;
 }
+.ex-empty-t { font-size: 13.5px; color: var(--text-2); }

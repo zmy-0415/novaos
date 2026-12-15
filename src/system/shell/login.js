@@ -3,7 +3,7 @@ import { el } from '../sdk/dom.js';
 import { icon, avatarSvg } from '../sdk/icons.js';
 import { users } from '../services/users.js';
 import { settings } from '../services/settings.js';
-import { wallpaperStyle } from './wallpapers.js';
+import { wallpaperStyle, wallpaperTone } from './wallpapers.js';
 import { sound } from '../../driver/audio.web.js';
 import { ipc } from '../../kernel/bus.js';
 
@@ -25,6 +25,7 @@ export const Login = {
       scr.classList.remove('fade');
       scr.innerHTML = '';
       scr.style.background = wallpaperStyle(settings.all());
+      scr.dataset.tone = wallpaperTone(settings.all());
       scr.append(buildUI(mode));
       setTimeout(() => scr.querySelector('input')?.focus(), 80);
     });
@@ -124,7 +125,7 @@ function buildUI(mode) {
 
   return el('div', { class: 'lock-wrap' },
     el('div', { class: 'lc-top' }, time, date),
-    el('div', { class: 'lc-mid' }, avatarRow, card, err),
+    el('div', { class: 'lc-mid' }, avatarRow, el('div', { class: 'lc-panel' }, card, err)),
     bottom,
   );
 }

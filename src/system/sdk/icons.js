@@ -51,6 +51,7 @@ const GLYPHS = {
   'upload': '<path d="M12 14.5V4m0 0 4.2 4.2M12 4 7.8 8.2"/><path d="M4.5 19.5h15"/>',
   'external': '<path d="M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/><path d="M14 4h6v6"/><path d="M20 4 11.5 12.5"/>',
   'grid': '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  'taskview': '<rect x="3.5" y="5" width="7.5" height="14" rx="2"/><rect x="13" y="5" width="7.5" height="6" rx="2"/><rect x="13" y="14" width="7.5" height="5" rx="2"/>',
   'list': '<path d="M8.5 6.5h12M8.5 12h12M8.5 17.5h12"/><circle cx="4.6" cy="6.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.6" cy="17.5" r="1.2" fill="currentColor" stroke="none"/>',
   'save': '<path d="M4.5 5.5A2 2 0 0 1 6.5 3.5h9l4 4v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/><path d="M8 3.5v5h7v-5M8 20.5v-6h8v6"/>',
   'star': '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>',
@@ -265,6 +266,27 @@ const APP = {
      <rect x="28" y="10" width="10" height="10" rx="2" fill="none" stroke="#38bdf8" stroke-width="2.4"/>
      <path d="M12 34l10-8 8 6 6-5" stroke="url(#ngsk)" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
      <circle cx="34" cy="30" r="3" fill="#10b981"/>`),
+  storage: tile(
+    '<linearGradient id="ngst" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#0f766e"/></linearGradient>',
+    `<rect x="5" y="5" width="38" height="38" rx="9" fill="#0b1f33"/>
+     <path d="M11 15v8c0 3 5.8 5.5 13 5.5s13-2.5 13-5.5v-8z" fill="url(#ngst)"/>
+     <path d="M11 25v8c0 3 5.8 5.5 13 5.5s13-2.5 13-5.5v-8z" fill="url(#ngst)" opacity=".78"/>
+     <ellipse cx="24" cy="15" rx="13" ry="5.5" fill="#bae6fd"/>
+     <path d="M11 25c0 3 5.8 5.5 13 5.5s13-2.5 13-5.5" fill="none" stroke="#e0f2fe" stroke-width="2" opacity=".8"/>
+     <circle cx="33" cy="33" r="5" fill="#f8fafc" opacity=".92"/>
+     <path d="m37 37 4 4" stroke="#f8fafc" stroke-width="3" stroke-linecap="round" opacity=".92"/>`),
+  perfmon: tile(
+    '<linearGradient id="ngpf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fb923c"/><stop offset="1" stop-color="#c2410c"/></linearGradient>',
+    `<rect x="5" y="5" width="38" height="38" rx="9" fill="#17131f"/>
+     <path d="M13 31a11 11 0 0 1 22 0" fill="none" stroke="url(#ngpf)" stroke-width="4.4" stroke-linecap="round"/>
+     <path d="M24 31l7-9" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+     <circle cx="24" cy="31" r="2.8" fill="#fff"/>
+     <path d="M12 36h24" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round"/>`),
+  ipcmon: tile(
+    '<linearGradient id="ngip" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#4f46e5"/></linearGradient>',
+    `<rect x="5" y="6" width="38" height="36" rx="8" fill="url(#ngip)"/>
+     <path d="M9 26h7l3-8 5 16 4-10 3 2h8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+     <circle cx="12" cy="13" r="2" fill="#fef08a"/>`),
 };
 
 export function appIcon(id, size = 32) {

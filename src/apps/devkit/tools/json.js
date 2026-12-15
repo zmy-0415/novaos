@@ -12,6 +12,12 @@ export default {
     const indentBtns = [];
 
     const run = (fn, okMsg) => {
+      if (!input.value.trim()) {
+        out.value = '';
+        msg.textContent = '';
+        msg.className = 'hint';
+        return;
+      }
       try {
         const v = JSON.parse(input.value);
         out.value = fn(v);
@@ -51,6 +57,6 @@ export default {
       ),
       msg,
     );
-    fmt();
+    /* 不在初始化时自动解析：空输入不是错误，不显示红字 */
   },
 };

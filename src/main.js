@@ -32,6 +32,7 @@ import { bootPerf } from './system/services/bootperf.js';
 import { crashlog } from './system/services/crashlog.js';
 import { initPermsUI } from './system/shell/permsui.js';
 import { installProcessHost } from './system/services/process-host.js';
+import { processMgr } from './kernel/process.js';
 import { runPipeline, task } from './system/boot/pipeline.js';
 
 const $id = (x) => document.getElementById(x);
@@ -45,6 +46,20 @@ function lazyAiPanel(payload) {
   aiPanelLoading
     .then(() => ipc.emit('shell/toggle-ai', payload))
     .catch(e => { aiPanelLoading = null; console.warn('[nova] AI 面板加载失败:', e); });
+}
+
+/* 任务视图仅在第一次唤起时加载：小但非首屏必需，不占开机模块图 */
+let taskViewLoading = null;
+function toggleTaskView() {
+  if (!taskViewLoading) {
+    taskViewLoading = import('./system/shell/taskview.js').then(m => {
+      m.taskView.init();
+      return m.taskView;
+    });
+  }
+  taskViewLoading
+    .then(tv => tv.toggle())
+    .catch(e => { taskViewLoading = null; console.warn('[nova] 任务视图加载失败:', e); });
 }
 
 /* ---------------- 启动阶段声明 ---------------- */
@@ -92,9 +107,11 @@ function buildPhases(ctx) {
       label: '启动桌面环境 …',
       tasks: [
         task('window-manager', () => { wm.init($id('windows')); installProcessHost(); }),
+        task('workspace', () => { wm.setWorkspace(Number(settings.get('activeWorkspace', 0)) || 0); }),
         task('registry', () => registry.init()),
         task('notify', () => notify.init()),
         task('power', () => power.init()),
+        task('task-view', () => { ipc.on('shell/toggle-taskview', toggleTaskView); }),
         task('hotkeys', () => initHotkeys()),
         task('perms-ui', () => initPermsUI()),
         task('launcher', () => setLauncher((id, args, opts) => registry.launch(id, args, opts))),
@@ -225,8 +242,15 @@ function afterBoot(ctx) {
     console.warn('[nova] 认证降级:', weakAuth);
   }
 
-  /* 兜底持久化：关闭、隐藏标签页时都尽力落盘 */
-  const flush = () => { try { if (!tabLock.readOnly) vfs.flush().catch(() => { }); } catch { } };
+  /* 兜底持久化：关闭、隐藏标签页时都尽力落盘。
+     顺序：窗口会话 → 设置（两者都经过 300–500ms 防抖，直接退出会丢）→ VFS 脏节点。 */
+  const flush = () => {
+    try {
+      if (tabLock.readOnly) return;
+      processMgr.flushSession();
+      settings.flush().then(() => vfs.flush()).catch(() => { });
+    } catch { /* 退出路径不抛错 */ }
+  };
   window.addEventListener('beforeunload', flush);
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });

@@ -36,6 +36,9 @@ export const BUILTIN = [
   { id: 'gitkit', title: 'Git 工作台', load: () => import('./gitkit/app.js') },
   { id: 'codeops', title: '批量查找替换', load: () => import('./codeops/app.js') },
   { id: 'logview', title: '日志检视器', load: () => import('./logview/app.js') },
+  { id: 'storage', title: '存储检查器', load: () => import('./storage/app.js') },
+  { id: 'perfmon', title: '性能监视器', load: () => import('./perfmon/app.js') },
+  { id: 'ipcmon', title: '事件监视器', load: () => import('./ipcmon/app.js') },
 ];
 
 /** 按 id 取清单项（注册表初始化用） */

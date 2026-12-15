@@ -4,7 +4,7 @@ import { icon } from '../sdk/icons.js';
 import { ipc } from '../../kernel/bus.js';
 import { settings } from '../services/settings.js';
 import { notify } from '../services/notify.js';
-import { WALLPAPERS } from './wallpapers.js';
+import { nextWallpaperId } from './wallpapers.js';
 
 const ACCENTS = ['#4cc2ff', '#7c8cff', '#b18cff', '#f472b6', '#f59e0b', '#34d399', '#38bdf8'];
 
@@ -68,9 +68,7 @@ class ActionCenter {
         name: () => '下一张壁纸',
         icon: () => icon('image', 18),
         action: () => {
-          const ids = WALLPAPERS.map(w => w.id);
-          const idx = ids.indexOf(settings.get('wallpaper', 'snow'));
-          settings.set('wallpaper', ids[(idx + 1) % ids.length]);
+          settings.set('wallpaper', nextWallpaperId(settings.get('wallpaper', 'snow')));
           settings.set('customWallpaper', null);
         },
       },

@@ -13,7 +13,6 @@
 .tm-table .table th { background: var(--bg-card); }
 .tm-app { display: flex; align-items: center; gap: 8px; color: var(--text); min-width: 0; }
 .tm-app > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tm-hot { color: var(--danger); font-weight: 600; }
 .tm-kill { color: var(--danger); }
 .tm-kill:hover { background: rgba(229, 72, 77, .12); color: var(--danger); }
 .tm-foot { display: flex; align-items: center; flex: none; font-size: 12px; color: var(--text-3); }

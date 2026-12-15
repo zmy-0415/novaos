@@ -1,7 +1,8 @@
 /* 应用样式：hello —— 由 kernel/appstyle 随模块注入 */
 /* ---- Hello ʾ��Ӧ�ã�Ӧ�ÿ���ģ�壩 ---- */
-.app-hello { display: flex; flex-direction: column; gap: 12px; padding: 16px; font-size: 13px; overflow-y: auto; }
-.app-hello .hello-greet { font-size: 17px; font-weight: 600; color: var(--fg, #dfe6f0); }
-.app-hello .hello-row { display: flex; gap: 8px; align-items: center; }
-.app-hello .hello-input { flex: 1; background: var(--bg-card); border: 1px solid var(--stroke-strong); border-radius: 6px; padding: 7px 10px; color: inherit; }
+.app-hello { display: flex; flex-direction: column; gap: 12px; padding: 18px; font-size: 13px; overflow-y: auto; }
+.app-hello .hello-greet { font-size: 18px; font-weight: 600; color: var(--text); }
+.app-hello .hello-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.app-hello .hello-input { flex: 1; min-width: 130px; background: var(--bg-input); border: 1px solid var(--stroke); border-bottom-color: var(--text-3); border-radius: 8px; padding: 6px 10px; color: var(--text); outline: none; }
+.app-hello .hello-input:focus { border-color: var(--accent); box-shadow: var(--ring); }
 .app-hello .hint { color: var(--text-3); font-size: 12px; min-height: 16px; }

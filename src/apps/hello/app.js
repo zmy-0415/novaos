@@ -46,7 +46,7 @@ export default {
       if (count % 10 === 0) notify.push({ title: 'Hello 示例', body: `已经点了 ${count} 次！`, icon: 'app', source: 'Hello' });
     });
 
-    const input = el('input', { class: 'hello-input', placeholder: '输入内容，保存到 /home/文档' });
+    const input = el('input', { class: 'hello-input', placeholder: `输入内容，保存到 ${users.homeOf()}/文档` });
     const saveBtn = el('button', { class: 'btn primary', text: '保存到文件系统' });
     const fileLine = el('div', { class: 'hint', text: '' });
     saveBtn.addEventListener('click', async () => {
@@ -78,4 +78,3 @@ export default {
     };
   },
 };
-

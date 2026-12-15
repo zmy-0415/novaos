@@ -75,7 +75,8 @@ export function createReplacePane({ state, savedPattern = {}, onScan, onApply, o
   const applyBtn = el('button', { class: 'btn danger', text: '应用替换', disabled: true, onclick: onApply });
   const undoBtn = el('button', { class: 'btn', text: '撤销本次', style: { display: 'none' }, onclick: onUndo });
   const err = el('div', { class: 'hint co-err' });
-  const list = el('div', { class: 'co-list' });
+  const list = el('div', { class: 'co-list' },
+    el('div', { class: 'hint co-empty', text: '填写搜索内容与扫描范围，点击「扫描（试运行）」查看结果。' }));
   const root = el('div', { class: 'co-pane' },
     el('div', { class: 'co-srow' }, el('span', { class: 'co-k', text: '搜索' }), searchInp),
     el('div', { class: 'co-srow' }, el('span', { class: 'co-k', text: '替换为' }), replaceInp),
