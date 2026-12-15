@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：终端 —— 内建 shell（30+ 命令 / Tab 补全 / 持久化历史 / 流式 run / ai 命令 / 彩蛋）
  * 本文件只留窗口渲染与输入处理：命令表在 lib/commands.js，纯函数（路径/解析/补全）在 lib/ 下并有单测。 */
 import { registry } from '../../system/sdk/apps.js';
@@ -11,6 +12,7 @@ import { resolvePath as resolvePathIn, prettyPath } from './lib/paths.js';
 import { splitPipe, parseCommand, htmlToText } from './lib/parse.js';
 import { commandCandidates, pathCandidates, pathFragment, pickCompletion } from './lib/complete.js';
 import { neofetch, startMatrix } from './lib/extras.js';
+import { runHostLine } from './lib/hostexec.js';
 
 useStyle(import.meta.url);
 
@@ -19,6 +21,7 @@ const HIST_KEY = 'nova.term.history';
 const MAX_ROWS = 2000;   // 回滚上限：超出后丢弃最旧的行，避免长会话越跑越卡
 
 export default {
+  ai,
   id: 'terminal',
   title: '终端',
   width: 740, height: 470,
@@ -129,7 +132,20 @@ export default {
     async function exec(raw) {
       const trimmed = raw.trim();
       if (!trimmed) return;
+      /* ! 前缀强制走真实宿主 shell，绕过同名内置命令（例如 !grep、!find） */
+      if (trimmed.startsWith('!')) {
+        const line = trimmed.slice(1).trim();
+        if (!line) return print('<span class="t-dim">用法: !&lt;宿主命令&gt;（例如 !git status、!npm run dev）</span>');
+        await runHostLine(core, line, { label: true, prefix: 'host' });
+        return;
+      }
       const segs = splitPipe(trimmed);
+      const first = parseCommand(segs[0] || '');
+      /* 不是内置命令：把整行交给宿主 shell（真实 cmd / sh），保留引号、重定向与管道 */
+      if (first.name && !commands[first.key]) {
+        await runHostLine(core, trimmed, { label: true, prefix: 'host' });
+        return;
+      }
       if (segs.length > 1) {
         /* 管道：前段输出 → stdin → 末段命令 */
         let pipeData = '';

@@ -1,19 +1,20 @@
-/* 代码工作台 —— 项目目录树
- *
- * 懒加载（展开时才 list）、git 状态装饰（节点上的 M/U 小点）、右键菜单（新建/重命名/删除）。
- * 树本身不持有项目根：根由 app 通过 getRoot() 注入，避免与 session 的会话还原各存一份。
+/* 代码工作台 —— 项目资源管理器
+ * 懒加载目录树 + 项目文件筛选（由工作台文件索引提供数据）+ 新建/刷新快捷操作。
+ * 树本身不持有项目根：根由 app 通过 getRoot() 注入。
  */
-import { basename, dirname, el, fileIconFor } from '../../../system/sdk/dom.js';
+import { basename, dirname, el, escapeHtml, fileIconFor } from '../../../system/sdk/dom.js';
 import { vfs } from '../../../system/sdk/fs.js';
 import { icon } from '../../../system/sdk/icons.js';
 import { showMenu } from '../../../system/sdk/menu.js';
 import { modal } from '../../../system/sdk/modal.js';
+import { fuzzyFilter } from './model.js';
+import { isIgnoredDir } from './project.js';
 
 /** 列目录：隐藏项过滤 + 目录优先按名排序（AI 上下文也复用它） */
 export async function listDir(p) {
   try {
     const nodes = await vfs.list(p, { hidden: false });
-    return nodes.filter(n => n.type === 'dir' || !n.hidden)
+    return nodes.filter(n => (n.type === 'dir' ? !isIgnoredDir(n.name) : !n.hidden))
       .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'dir' ? -1 : 1));
   } catch { return []; }
 }
@@ -23,21 +24,70 @@ export async function listDir(p) {
  * @param {() => string} deps.getRoot 当前项目根（VFS 路径）
  * @param {(path: string, opts?: {line?: number}) => void} deps.openFile
  * @param {() => void} [deps.onAfterRender] 树重建后的联动（脚本芯片 + git 刷新）
+ * @param {() => Promise<{files:Array,truncated?:boolean,error?:string}>} [deps.getFiles]
  */
-export function createTree({ getRoot, openFile, onAfterRender }) {
+export function createTree({ getRoot, openFile, onAfterRender, getFiles }) {
+  const sideEl = el('aside', { class: 'wb-side' });
+  const rootLabel = el('div', { class: 'wb-side-root' });
+  const filterIn = el('input', { class: 'wb-filter-in', placeholder: '筛选项目文件…', spellcheck: 'false', autocomplete: 'off' });
+  const clearFilterBtn = el('button', { class: 'wb-iconbtn wb-filter-x', title: '清除筛选', html: icon('x', 12) });
+  const filterBar = el('div', { class: 'wb-filter' },
+    el('span', { class: 'wb-filter-ic', html: icon('search', 13) }), filterIn, clearFilterBtn);
+  const filterMeta = el('div', { class: 'wb-filter-meta' });
+  const filterList = el('div', { class: 'wb-filter-list' });
   const treeEl = el('div', { class: 'wb-tree' });
+  filterList.hidden = true; filterMeta.hidden = true; clearFilterBtn.hidden = true;
+  const treeWrap = el('div', { class: 'wb-tree-wrap' }, treeEl, filterMeta, filterList);
+
+  const iconBtn = (title, ic, fn) => {
+    const b = el('button', { class: 'wb-iconbtn', title, html: icon(ic, 14) });
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const actions = el('div', { class: 'wb-side-actions' },
+    iconBtn('在项目根目录新建文件', 'file', () => createAtRoot('file')),
+    iconBtn('在项目根目录新建目录', 'folder-plus', () => createAtRoot('dir')),
+    iconBtn('刷新目录树', 'refresh', () => { filterToken++; render(); if (filterIn.value.trim()) void applyFilter(); }));
+  const head = el('div', { class: 'wb-side-head' },
+    el('span', { class: 'wb-side-title', text: '资源管理器' }), actions);
+  const filterBox = el('div', { class: 'wb-filter-box' }, rootLabel, filterBar);
+  sideEl.append(head, filterBox, treeWrap);
+
   let git = null;
+  let lastRoot = null;
+  let filterToken = 0;
+
+  async function createAtRoot(kind) {
+    const root = getRoot();
+    const name = await modal.prompt({
+      title: kind === 'file' ? '新建文件' : '新建目录',
+      label: '位于 ' + root,
+      placeholder: kind === 'file' ? '文件名（含扩展名）' : '目录名',
+    });
+    if (!name || !String(name).trim()) return;
+    if (/[\\/]/.test(name) || name === '.' || name === '..') return modal.alert({ title: '名称无效', message: '这里只填写单个名称；要建子目录请先在树中展开它。' });
+    const p = (root === '/' ? '' : root.replace(/\/+$/, '')) + '/' + name;
+    try {
+      if (kind === 'file') { await vfs.write(p, ''); render(); openFile(p); }
+      else { await vfs.mkdir(p); render(); }
+    } catch (err) { modal.alert({ title: '失败', message: String(err?.message || err) }); }
+  }
 
   function render() {
+    const root = getRoot();
+    rootLabel.textContent = basename(root) || root;
+    rootLabel.title = root;
     treeEl.innerHTML = '';
-    treeEl.append(dirNode(getRoot(), 0));
+    treeEl.append(dirNode(root, 0));
+    if (lastRoot !== null && lastRoot !== root) { filterIn.value = ''; void applyFilter(); }
+    lastRoot = root;
     onAfterRender?.();
     decorate(git);
   }
 
   function dirNode(path, depth) {
     const box = el('div');
-    const row = el('div', { class: 'wb-node', style: { paddingLeft: 6 + depth * 14 + 'px' } });
+    const row = el('div', { class: 'wb-node wb-dirnode', style: { paddingLeft: 4 + depth * 14 + 'px' } });
     const kids = el('div', { class: 'wb-kids', hidden: true });
     let loaded = false;
     row.append(el('span', { class: 'wb-arrow', html: icon('chev-r', 12) }),
@@ -68,13 +118,53 @@ export function createTree({ getRoot, openFile, onAfterRender }) {
       class: 'wb-node', style: { paddingLeft: 20 + depth * 14 + 'px' }, title: path,
       dataset: { rel, full: path },
     },
-      el('span', { class: 'wb-nic', html: fileIconFor(node) || icon('file', 14) }),
+      el('span', { class: 'wb-nic', html: icon(fileIconFor(node), 14) }),
       el('span', { class: 'wb-nname', text: node.name }),
       el('span', { class: 'wb-gitdot' }));
     row.addEventListener('click', () => openFile(path));
     row.addEventListener('contextmenu', (e) => nodeMenu(e, path, { type: 'file', name: node.name }));
     return row;
   }
+
+  /* ---------------- 项目文件筛选（Ctrl+P 共用同一个索引） ---------------- */
+  async function applyFilter() {
+    const q = filterIn.value.trim();
+    const my = ++filterToken;
+    if (!q) {
+      treeEl.hidden = false; filterList.hidden = true; filterMeta.hidden = true; clearFilterBtn.hidden = true;
+      return;
+    }
+    treeEl.hidden = true; filterList.hidden = false; filterMeta.hidden = false; clearFilterBtn.hidden = false;
+    filterList.innerHTML = '';
+    filterList.append(el('div', { class: 'wb-filter-empty', text: '正在索引项目文件…' }));
+    filterMeta.textContent = '';
+    if (!getFiles) { filterList.innerHTML = ''; filterList.append(el('div', { class: 'wb-filter-empty', text: '当前工作台没有文件索引。' })); return; }
+    let state;
+    try { state = await getFiles(); } catch (e) { state = { files: [], error: e?.message || String(e) }; }
+    if (my !== filterToken) return;
+    filterList.innerHTML = '';
+    if (state?.error) { filterMeta.textContent = '索引失败'; filterList.append(el('div', { class: 'wb-filter-empty', text: state.error })); return; }
+    const all = state?.files || [];
+    const rows = fuzzyFilter(q, all, f => f.rel).slice(0, 120);
+    filterMeta.textContent = `${all.length} 个文件${state?.truncated ? '（已截断）' : ''} · ${rows.length} 个匹配${rows.length >= 120 ? '（只显示前 120 个）' : ''}`;
+    if (!rows.length) { filterList.append(el('div', { class: 'wb-filter-empty', text: '没有匹配的项目文件。' })); return; }
+    for (const f of rows) {
+      const relDir = dirname(f.rel);
+      const dirText = relDir === '/' || relDir === '.' ? '' : relDir;
+      const row = el('div', { class: 'wb-filter-row', title: f.rel },
+        el('span', { class: 'wb-nic', html: icon(fileIconFor({ name: f.name, type: 'file' }), 14) }),
+        el('span', { class: 'wb-filter-name', text: f.name }),
+        el('span', { class: 'wb-filter-dir', text: dirText }));
+      row.addEventListener('click', () => { clearFilter(); openFile(f.path); });
+      filterList.append(row);
+    }
+  }
+  function clearFilter() {
+    filterToken++; filterIn.value = ''; void applyFilter();
+  }
+  filterIn.addEventListener('input', () => { void applyFilter(); });
+  filterIn.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); clearFilter(); filterIn.blur(); } });
+  clearFilterBtn.addEventListener('click', () => { clearFilter(); filterIn.focus(); });
 
   /* ---------------- 树节点右键菜单 ---------------- */
   function nodeMenu(e, path, node) {
@@ -124,5 +214,5 @@ export function createTree({ getRoot, openFile, onAfterRender }) {
     }
   }
 
-  return { el: treeEl, render, decorate };
+  return { el: sideEl, render, decorate, revealFilter: () => filterIn.focus() };
 }

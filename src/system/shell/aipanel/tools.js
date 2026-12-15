@@ -13,6 +13,9 @@ import { modal } from '../../sdk/modal.js';
 import { notify } from '../../services/notify.js';
 import { wm } from '../../services/wm.js';
 import { registry } from '../../services/apps.js';
+import { listAppsText, listWindowsText, runWindowTool, runWorkspaceTool, windowTitle } from './window-tools.js';
+import { runUiTool } from './ui-tools.js';
+import { listAppFunctions, callAppFunction } from './app-functions.js';
 
 /* 工具执行卡：解析 nova-tool 块 → 「AI 请求…」卡片，用户点「执行」才生效 */
 export function buildToolCard(codeJson, onTool, meta = {}) {
@@ -31,8 +34,20 @@ export function buildToolCard(codeJson, onTool, meta = {}) {
     open_app: 'AI 请求打开应用',
     open_file: 'AI 请求在工作台打开文件',
     exec: 'AI 请求执行本机命令',
+    list_apps: 'AI 请求查看应用清单',
+    list_windows: 'AI 请求查看窗口列表',
+    window: 'AI 请求调整窗口',
+    workspace: 'AI 请求操作虚拟桌面',
+    ui: 'AI 请求操作应用界面',
+    list_app_functions: 'AI 请求查看应用方法清单',
+    app_call: 'AI 请求调用应用方法',
   }[call.action] || `AI 请求调用 ${call.action}`;
-  const pathText = String(args.path || args.app || args.query || args.cmdline || '');
+  let pathText = String(args.path || args.app || args.query || args.cmdline || '');
+  if (!pathText && call.action === 'window') pathText = [args.op || 'focus', args.window || 'active'].join(' ');
+  if (!pathText && call.action === 'workspace') pathText = [args.op || 'list', args.index ?? args.workspace ?? ''].filter(v => v !== '').join(' ');
+  if (!pathText && call.action === 'ui') pathText = [args.op || 'snapshot', args.window || 'active', args.ref || args.selector || args.text || ''].filter(Boolean).join(' ');
+  if (!pathText && call.action === 'list_app_functions') pathText = args.app ? String(args.app) : '全部应用';
+  if (!pathText && call.action === 'app_call') pathText = `${args.app || '?'}.${args.method || '?'}`;
   const resultEl = el('div', { class: 'ai-tool-result' });
   const btns = el('div', { class: 'ai-tool-btns' });
   const finish = (r) => {
@@ -65,6 +80,8 @@ export function buildToolCard(codeJson, onTool, meta = {}) {
     pathText ? el('div', { class: 'ai-tool-path mono', text: pathText }) : null,
     call.action === 'write_file' ? el('pre', { class: 'ai-tool-preview mono', text: String(args.content || '').slice(0, 4000) }) : null,
     call.action === 'exec' ? el('pre', { class: 'ai-tool-preview mono', text: [String(args.cmdline || args.command || ''), args.cwd ? '(cwd: ' + args.cwd + ')' : ''].filter(Boolean).join('\n') }) : null,
+    call.action === 'ui' && ['set_value', 'fill', 'type', 'set'].includes(String(args.op || '').toLowerCase()) ? el('pre', { class: 'ai-tool-preview mono', text: String(args.value ?? '').slice(0, 500) }) : null,
+    call.action === 'app_call' ? el('pre', { class: 'ai-tool-preview mono', text: JSON.stringify(args.args || {}, null, 2).slice(0, 1200) }) : null,
     btns,
     resultEl,
   );
@@ -144,8 +161,12 @@ export const toolMethods = {
       if (call.action === 'open_app') {
         const appId = String(a.app || '');
         if (!registry.get(appId)) return { ok: false, summary: `未知应用：${appId}` };
-        await registry.launch(appId, a.args || {});
-        return { ok: true, summary: `已打开应用 ${appId}` };
+        const before = new Set((wm.allWindows?.() || []).map(w => w.id));
+        const launched = await registry.launch(appId, a.args || {});
+        if (!launched) return { ok: false, summary: `启动应用失败：${appId}` };
+        const fresh = (wm.allWindows?.() || []).filter(w => w.appId === appId && !before.has(w.id));
+        const w = fresh[fresh.length - 1] || wm.windowsOf(appId).slice(-1)[0];
+        return { ok: true, summary: `已打开应用 ${appId}${w ? `（窗口 ${w.id}，“${windowTitle(w)}”）` : ''}。可用 ui snapshot 查看并操作它的界面（window 省略=当前活动窗口）。` };
       }
       if (call.action === 'open_file') {
         const r = this.checkPath(a.path);
@@ -156,6 +177,13 @@ export const toolMethods = {
         if (!wins.length) await registry.launch('workbench', {});
         return { ok: true, summary: `已在工作台打开 ${p}${a.line ? ' 并定位到第 ' + a.line + ' 行' : ''}` };
       }
+      if (call.action === 'list_apps') return { ok: true, summary: listAppsText(registry, wm) };
+      if (call.action === 'list_windows') return { ok: true, summary: listWindowsText(wm) };
+      if (call.action === 'window') return runWindowTool(wm, a);
+      if (call.action === 'workspace') return runWorkspaceTool(wm, a);
+      if (call.action === 'ui') return runUiTool(wm, a);
+      if (call.action === 'list_app_functions') return await listAppFunctions(a.app || a.appId || '');
+      if (call.action === 'app_call') return await callAppFunction(a);
       if (call.action === 'exec') {
         const cmdline = String(a.cmdline || a.command || '').trim();
         if (!cmdline) return { ok: false, summary: '已拒绝：缺少 cmdline' };

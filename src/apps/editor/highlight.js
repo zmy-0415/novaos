@@ -56,21 +56,76 @@ const RULES = {
     [/^\s*[-*+] |^\s*\d+\. /m, 'tok-op'],
     [/^\s*\|.*\|\s*$/m, ''],
   ],
+  java: [
+    [/\/\*[\s\S]*?\*\/|\/\/[^\n]*/, 'tok-cmt'],
+    [/"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?/, 'tok-str'],
+    [/\b(?:public|private|protected|static|final|class|interface|enum|record|extends|implements|import|package|return|if|else|for|while|do|switch|case|break|continue|new|try|catch|finally|throw|throws|void|boolean|byte|short|int|long|float|double|char|var|this|super|null|true|false|instanceof|default|abstract|synchronized|volatile|transient|native|assert|sealed|permits|yield)\b/, 'tok-kw'],
+    [/@[A-Za-z_]\w*/, 'tok-fn'],
+    [/\b0[xX][0-9a-fA-F_]+\b|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?[fFdDlL]?\b/, 'tok-num'],
+    [/[A-Za-z_$][\w$]*(?=\s*\()/, 'tok-fn'],
+    [/[A-Za-z_$][\w$]*/, ''],
+    [/[{}()[\].,;:?!<>+\-*/%&|^~=]+/, 'tok-op'],
+  ],
+  py: [
+    [/#[^\n]*/, 'tok-cmt'],
+    [/'''[\s\S]*?'''|"""[\s\S]*?"""/, 'tok-str'],
+    [/"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?/, 'tok-str'],
+    [/\b(?:def|class|import|from|as|return|yield|if|elif|else|for|while|in|not|and|or|is|None|True|False|try|except|finally|raise|with|as|lambda|pass|break|continue|global|nonlocal|assert|async|await|match|case)\b/, 'tok-kw'],
+    [/\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/, 'tok-num'],
+    [/[A-Za-z_]\w*(?=\s*\()/, 'tok-fn'],
+    [/[A-Za-z_]\w*/, ''],
+    [/[{}()[\].,;:?!<>+\-*/%&|^~=@]+/, 'tok-op'],
+  ],
+  sql: [
+    [/--[^\n]*|\/\*[\s\S]*?\*\//, 'tok-cmt'],
+    [/'(?:''|[^'])*'?/, 'tok-str'],
+    [/\b(?:select|from|where|insert|into|values|update|set|delete|create|table|view|index|alter|drop|join|left|right|inner|outer|on|as|and|or|not|null|is|in|exists|group|by|order|having|limit|offset|primary|key|foreign|references|unique|default|distinct|union|all|case|when|then|else|end)\b/i, 'tok-kw'],
+    [/\b\d+(?:\.\d+)?\b/, 'tok-num'],
+    [/[A-Za-z_]\w*/, ''],
+    [/[{}()[\].,;:<>+\-*/%=]+/, 'tok-op'],
+  ],
+  sh: [
+    [/#[^\n]*/, 'tok-cmt'],
+    [/"(?:\\.|[^"\\\n])*"|'[^'\n]*'/, 'tok-str'],
+    [/\$\{?[A-Za-z_]\w*\}?/, 'tok-key'],
+    [/\b(?:if|then|else|elif|fi|for|in|do|done|while|case|esac|function|return|export|local|readonly|set|unset|source|echo|cd|test)\b/, 'tok-kw'],
+    [/\b\d+\b/, 'tok-num'],
+    [/[A-Za-z_][\w-]*(?=\s*\()/, 'tok-fn'],
+    [/[A-Za-z_][\w-]*/, ''],
+    [/[{}()[\].,;:<>+\-*/%=&|!~?]+/, 'tok-op'],
+  ],
+  yaml: [
+    [/#[^\n]*/, 'tok-cmt'],
+    [/"(?:\\.|[^"\\\n])*"|'[^'\n]*'/, 'tok-str'],
+    [/^\s*[-\w.]+\s*(?=:)/m, 'tok-key'],
+    [/\b(?:true|false|null|yes|no|on|off)\b/i, 'tok-kw'],
+    [/\b\d+(?:\.\d+)?\b/, 'tok-num'],
+    [/[&*!|>]+/, 'tok-op'],
+  ],
 };
+RULES.kotlin = RULES.java;
+RULES.groovy = RULES.java;
 
 /* 扩展名 → 语言 */
 export function langOf(path = '') {
   const ext = (String(path).match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
-  if (['js', 'mjs', 'jsx', 'ts'].includes(ext)) return 'js';
-  if (ext === 'json') return 'json';
-  if (ext === 'css') return 'css';
-  if (['html', 'htm', 'xml', 'svg'].includes(ext)) return 'html';
+  if (['js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx'].includes(ext)) return 'js';
+  if (['json', 'jsonc'].includes(ext)) return 'json';
+  if (['css', 'scss', 'less'].includes(ext)) return 'css';
+  if (['html', 'htm', 'xml', 'svg', 'vue', 'svelte'].includes(ext)) return 'html';
   if (ext === 'md' || ext === 'markdown') return 'md';
+  if (['java', 'gradle'].includes(ext)) return 'java';
+  if (['kt', 'kts'].includes(ext)) return 'kotlin';
+  if (ext === 'groovy') return 'groovy';
+  if (ext === 'py') return 'py';
+  if (ext === 'sql') return 'sql';
+  if (['sh', 'bash', 'zsh'].includes(ext)) return 'sh';
+  if (['yml', 'yaml'].includes(ext)) return 'yaml';
   return null;
 }
 
 export function langLabel(lang) {
-  return { js: 'JavaScript', json: 'JSON', css: 'CSS', html: 'HTML', md: 'Markdown' }[lang] || '纯文本';
+  return { js: 'JavaScript', json: 'JSON', css: 'CSS', html: 'HTML', md: 'Markdown', java: 'Java', kotlin: 'Kotlin', groovy: 'Groovy', py: 'Python', sql: 'SQL', sh: 'Shell', yaml: 'YAML' }[lang] || '纯文本';
 }
 
 const MAX_HL = 300 * 1024;   // 超大文本跳过高亮，保证输入流畅

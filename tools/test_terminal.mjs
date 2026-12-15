@@ -124,6 +124,12 @@ const cmdSrc = sources.get(path.join('lib', 'commands.js'));
 const order = ['createFsCommands', 'systemInfoCommands', 'createArchiveCommands', 'createAiCommands', 'createHostCommands', 'createShellCommands']
   .map(name => cmdSrc.indexOf(`...${name}(core)`));
 check('命令表按原顺序拼接（help 输出顺序不变）', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), order.join(','));
+const hostexec = sources.get(path.join('lib', 'hostexec.js')) || '';
+check('终端：非内置命令回退宿主 shell', app.includes('runHostLine') && app.includes('!commands[first.key]'));
+check('终端：! 前缀强制宿主 shell', app.includes("trimmed.startsWith('!')") && app.includes("slice(1)"));
+check('终端宿主执行：流式 job + 旧版 exec 回退 + Ctrl+C 取消', hostexec.includes('export async function runHostLine') && hostexec.includes('startJob') && hostexec.includes('adapter.exec') && hostexec.includes('setJobAbort') && hostexec.includes('adapter.cancelJob'));
+check('终端宿主执行：v2 才能使用 timeoutMs=0 长任务', hostexec.includes('Number(info.version) >= 2 ? 0 : 120000'));
+check('run 命令复用宿主执行模块', (sources.get(path.join('lib', 'commands-host.js')) || '').includes("from './hostexec.js'"));
 
 console.log(fail === 0 ? '\nTERMINAL 测试全部通过' : `\n${fail} 项失败`);
 process.exit(fail === 0 ? 0 : 1);

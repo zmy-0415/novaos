@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：开发者工具箱 —— 分类工具调色板 + 工具工作区（零依赖）
  * 工具实现见 tools/<id>.js（UI）与 lib/<name>.js（纯算法，node 可测）。
  */
@@ -14,6 +15,7 @@ const RECENT_KEY = 'devkitRecent';
 const RECENT_MAX = 10;
 
 export default {
+  ai,
   id: 'devkit',
   title: '开发者工具箱',
   width: 1080, height: 680,

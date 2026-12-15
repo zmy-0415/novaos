@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：扫雷 —— 三档难度 / 首击安全 / 计时 / 最佳纪录 */
 import { sound } from '../../system/sdk/audio.js';
 import { el } from '../../system/sdk/dom.js';
@@ -18,6 +19,7 @@ const DIFFS = {
 };
 
 export default {
+  ai,
   id: 'minesweeper',
   title: '扫雷',
   width: 640, height: 640,

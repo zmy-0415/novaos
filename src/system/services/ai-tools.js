@@ -104,6 +104,14 @@ export function toolSystemPrompt({ home = '/home/<用户名>', hostScope = false
     hostScope
       ? `- open_file：{"action":"open_file","path":"${project || '/mnt/proj'}/src/a.js","line":42} —— 在代码工作台打开文件并定位到行。`
       : `- open_file：{"action":"open_file","path":"${h}/文档/笔记.md","line":10} —— 在代码工作台打开文件并定位到行。`,
+    '- list_apps：{"action":"list_apps"} —— 列出可用应用 id 与标题；不确定 app id 时先看。',
+    '- list_windows：{"action":"list_windows"} —— 列出窗口 id、appId、标题、状态、工作区与位置尺寸。',
+    '- window：{"action":"window","op":"focus|minimize|restore|maximize|unmaximize|close|move|resize|set_rect|snap|to_workspace","window":"w3"} —— 窗口控制；省略 window 为活动窗口。move/resize/set_rect 带 x/y/w/h；snap 的 zone=left|right|max|nw|ne|sw|se；to_workspace 带 workspace（1 起）。',
+    '- workspace：{"action":"workspace","op":"list|switch|next|prev|show_desktop","index":2} —— 虚拟桌面（1–4）；switch 的 index 从 1 起。',
+    '- ui：{"action":"ui","op":"snapshot|click|set_value|key|focus|scroll","window":"active","ref":"e3","value":"...","key":"Enter"} —— 通用应用界面操作。先 snapshot 读取界面文字与带 ref 的交互元素，再 click / set_value / key；ref 仅在下一次 snapshot 前有效，也可传 selector。操作后重新 snapshot 验证界面变化。',
+    '- list_app_functions：{"action":"list_app_functions"} —— 列出每个应用为 AI 声明的高层方法；带 {"app":"calculator"} 查看该应用的完整说明、参数与调用示例。',
+    '- app_call：{"action":"app_call","app":"calculator","method":"press","args":{"key":"7"}} —— 调用应用自己的语义化 AI 方法（比逐控件点 ui 更稳更快）。省略 window 时使用该应用当前活动 / 最上层窗口，没有窗口时会自动打开应用。',
+    '操作应用的顺序：优先 list_app_functions → app_call；应用方法没覆盖的界面操作用 ui snapshot（默认当前活动窗口）→ 找目标 ref → ui click/set_value/key → 再 snapshot 验证；窗口级动作（关闭/最大化/切桌面）用 window / workspace，不用点标题栏。open_app 会返回新窗口 id 并自动聚焦；open_file 会在代码工作台打开文件。',
     hostScope
       ? `- exec：{"action":"exec","cmdline":"npm test"${project ? `,"cwd":"${project}"` : ''}} —— 在本机执行命令（每次执行都会向用户确认；输出会回传给你）。`
       : '- exec：{"action":"exec","cmdline":"node --version"} —— 在本机执行命令（需要宿主桥接；每次执行都会向用户确认；输出会回传给你）。',

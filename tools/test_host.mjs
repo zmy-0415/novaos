@@ -131,6 +131,23 @@ globalThis.fetch = async (url, opts = {}) => {
   if (headers['X-Nova-Host'] !== '1') return resp(403, { ok: false, error: 'forbidden' });
   if (url === '/host/ping') return resp(200, { ok: true, version: 1, platform: 'test', home: '/host' });
   if (url === '/host/ports') return resp(200, { ok: true, ports: portsNow });
+  if (url === '/host/toolchains') return resp(200, {
+    ok: true, platform: 'test', home: '/host', agentRoot: '/host/repo', gradleInit: '/host/repo/tools/gradle.init.gradle',
+    jdks: [{ home: '/host/jdk', version: '17', hasJavac: true, source: 'JAVA_HOME' }],
+    nodes: [{ path: '/host/node', exe: '/host/node/node', version: '22' }],
+    maven: [], gradle: [], packageManagers: [], recentProjects: [{ name: 'demo', path: '/host/proj' }],
+  });
+  if (url === '/host/idea-runs') {
+    const payload = JSON.parse(opts.body);
+    return resp(200, {
+      ok: true, projectPath: payload.path, name: 'proj', hasIdea: true,
+      workspace: '<component name="RunManager"/>', runConfigurations: [], meta: { hasPom: false },
+    });
+  }
+  if (url === '/host/db') {
+    const payload = JSON.parse(opts.body);
+    return resp(200, { ok: true, echoEngine: payload.engine, echoSql: payload.sql, columns: [{ name: 'n', type: 'INTEGER' }], rows: [[1]], rowCount: 1 });
+  }
   if (url === '/host/exec') {
     const payload = JSON.parse(opts.body);
     return resp(200, { ok: true, code: 0, stdout: `ran:${payload.cmdline}`, stderr: '', timedOut: false });
@@ -220,6 +237,13 @@ check('适配器 write：data URL → 字节', disk.entries.get('/host/proj/b.bi
 const ex = await ad.exec('node -v', { cwd: '/host/proj' });
 check('适配器 exec：返回 stdout/退出码', ex.code === 0 && ex.stdout === 'ran:node -v' && ex.timedOut === false);
 check('适配器：错误响应抛中文原因', await throws(() => ad.stat('/host/不存在')));
+const tc = await ad.toolchains();
+check('适配器 toolchains：扫描结果与最近项目', tc.ok === true && tc.jdks.length === 1 && tc.recentProjects[0].path === '/host/proj');
+const idea = await ad.ideaRuns('/host/proj');
+check('适配器 ideaRuns：返回 workspace 与 meta', idea.ok === true && idea.projectPath === '/host/proj' && idea.meta.hasPom === false);
+const dbRes = await ad.db({ engine: 'sqlite', action: 'query', sql: 'select 1 as n' });
+check('适配器 db：透传 SQL 并返回结果', dbRes.ok === true && dbRes.echoSql === 'select 1 as n' && dbRes.rows[0][0] === 1);
+check('适配器 db：POST 请求体正确', JSON.parse(fetchLog.find(f => f.url === '/host/db').body).action === 'query');
 
 /* ---- 流式任务（/host/job） ---- */
 const jobId = await ad.startJob('npm test', { cwd: '/host/proj', timeoutMs: 5000 });

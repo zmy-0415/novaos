@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：任务看板 —— 规划开发工作，数据是普通 JSON 文件（*.board.json）
  * 列/卡片拖拽、标签与优先级、截止日逾期提醒、文本过滤；文件可被资源管理器/终端/AI 读写。
  */
@@ -19,7 +20,7 @@ import { users } from '../../system/sdk/users.js';
 
 import {
   newBoard, parseBoard, uid, addColumn, removeColumn, addCard, removeCard,
-  moveCard, filterCards, allTags, boardStats, findCard,
+  moveCard, filterCards, allTags, boardStats, findCard, cardChecklistStats, normalizeChecklist,
 } from './lib/model.js';
 
 
@@ -29,6 +30,7 @@ const PRIO = ['', '中', '高'];
 const boardDir = () => `${users.homeOf()}/文档/看板`;
 
 export default {
+  ai,
   id: 'kanban', title: '任务看板', width: 1120, height: 700,
   singleton: true,   // 同屏编辑同一看板文件会互相覆盖，统一单窗口 + kanban/open 频道换文件
 
@@ -46,7 +48,13 @@ export default {
     const fileEl = el('span', { class: 'kb-file hint' });
     const statsEl = el('span', { class: 'kb-stats' });
     const qInp = el('input', { class: 'input kb-q', placeholder: '过滤卡片…', value: '' });
-    qInp.addEventListener('input', () => { filter.q = qInp.value; render(); });
+    let filterRaf = 0;
+    qInp.addEventListener('input', () => {
+      filter.q = qInp.value;
+      if (filterRaf) return;
+      const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(cb, 16);
+      filterRaf = raf(() => { filterRaf = 0; render(); });
+    });
     const tagSel = el('select', { class: 'input kb-tag-sel' });
     tagSel.addEventListener('change', () => { filter.tag = tagSel.value; render(); });
 
@@ -80,6 +88,7 @@ export default {
       for (const chip of [
         el('span', { class: 'chip', text: `${st.total} 任务` }),
         st.overdue ? el('span', { class: 'chip bad', text: `${st.overdue} 逾期` }) : null,
+        st.checklistTotal ? el('span', { class: 'chip', text: `子任务 ${st.checklistDone}/${st.checklistTotal}` }) : null,
       ]) if (chip) statsEl.append(chip);
       /* 标签下拉 */
       const tags = allTags(board);
@@ -150,9 +159,30 @@ export default {
     function cardEl(col, k) {
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const overdue = k.due && new Date(k.due + 'T23:59:59') < today;
+      const checks = cardChecklistStats(k);
       const c = el('div', { class: 'kb-card' + (k.prio === 2 ? ' hi' : k.prio === 1 ? ' mid' : ''), draggable: 'true', tabindex: '0' },
         el('div', { class: 'kb-card-t', text: k.title }),
         k.note ? el('div', { class: 'kb-card-n hint', text: k.note.slice(0, 80) }) : null,
+        checks.total ? el('div', { class: 'kb-progress' },
+          el('div', { class: 'kb-progress-bar' }, el('div', { class: 'kb-progress-fill', style: { width: `${checks.pct}%` } })),
+          el('span', { class: 'kb-progress-text', text: `${checks.done}/${checks.total}` })) : null,
+        checks.total ? (() => {
+          const box = el('div', { class: 'kb-checks' });
+          for (const item of (k.checklist || []).slice(0, 3)) {
+            const cb = el('input', { type: 'checkbox', class: 'kb-check-card' });
+            cb.checked = !!item.done;
+            cb.addEventListener('pointerdown', e => e.stopPropagation());
+            cb.addEventListener('click', e => {
+              e.stopPropagation();
+              item.done = cb.checked;
+              markDirty();
+              render();
+            });
+            box.append(el('div', { class: 'kb-check-item' + (item.done ? ' done' : '') }, cb, el('span', { class: 'kb-check-text', text: item.text })));
+          }
+          if (checks.total > 3) box.append(el('div', { class: 'kb-check-more hint', text: `还有 ${checks.total - 3} 项` }));
+          return box;
+        })() : null,
         el('div', { class: 'kb-card-meta' },
           ...(k.tags || []).map(t => el('span', { class: 'kb-tag', text: '#' + t, onclick: (e) => { e.stopPropagation(); filter.tag = t; render(); } })),
           k.due ? el('span', { class: 'kb-due' + (overdue ? ' bad' : ''), text: k.due.slice(5) }) : null,
@@ -179,6 +209,41 @@ export default {
       const dueInp = el('input', { class: 'input', type: 'date', value: k.due || '' });
       const colSel = el('select', { class: 'input' },
         ...board.columns.map(c => el('option', { value: c.id, text: c.title, selected: c.id === col.id })));
+      const checkDraft = (k.checklist || []).map(x => ({ ...x }));
+      const checkList = el('div', { class: 'kb-check-list' });
+      const checkInp = el('input', { class: 'input', placeholder: '添加子任务，回车确认' });
+      function renderCheckDraft() {
+        checkList.innerHTML = '';
+        if (!checkDraft.length) {
+          checkList.append(el('div', { class: 'hint kb-check-empty', text: '还没有子任务' }));
+          return;
+        }
+        checkDraft.forEach((item, idx) => {
+          const cb = el('input', { type: 'checkbox', class: 'kb-check' });
+          cb.checked = !!item.done;
+          cb.addEventListener('change', () => { item.done = cb.checked; });
+          const inp = el('input', { class: 'input', value: item.text, placeholder: '子任务内容' });
+          inp.addEventListener('input', () => { item.text = inp.value; });
+          const del = el('button', {
+            class: 'btn ghost sm kb-check-del', text: '×', title: '删除子任务',
+            onclick: () => { checkDraft.splice(idx, 1); renderCheckDraft(); },
+          });
+          checkList.append(el('div', { class: 'kb-check-row' }, cb, inp, del));
+        });
+      }
+      const addCheck = () => {
+        const text = checkInp.value.trim();
+        if (!text) return;
+        checkDraft.push({ id: '', text, done: false });
+        checkInp.value = '';
+        renderCheckDraft();
+        checkInp.focus();
+      };
+      checkInp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); addCheck(); }
+      });
+      const btnAddCheck = el('button', { class: 'btn sm', text: '添加', onclick: addCheck });
+      renderCheckDraft();
       const btns = el('div', { class: 'kb-edit-btns' },
         el('button', { class: 'btn danger sm', text: '删除卡片', onclick: () => { removeCard(board, k.id); closePanel(); markDirty(); render(); } }),
         el('span', { class: 'grow' }),
@@ -191,6 +256,7 @@ export default {
             k.tags = tagInp.value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
             k.prio = Number(prioSel.value) || 0;
             k.due = dueInp.value || '';
+            k.checklist = normalizeChecklist(checkDraft);
             if (colSel.value !== col.id) moveCard(board, k.id, colSel.value);
             closePanel(); markDirty(); render();
           },
@@ -206,6 +272,8 @@ export default {
             el('div', { class: 'kb-field grow' }, el('label', { text: '截止日' }), dueInp),
           ),
           el('div', { class: 'kb-field' }, el('label', { text: '标签' }), tagInp),
+          el('div', { class: 'kb-field' }, el('label', { text: '子任务' }), checkList,
+            el('div', { class: 'kb-check-add' }, checkInp, btnAddCheck)),
           el('div', { class: 'kb-field' }, el('label', { text: '备注' }), nInp),
           btns,
         ));

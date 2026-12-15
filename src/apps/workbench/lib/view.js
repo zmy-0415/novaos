@@ -27,11 +27,18 @@ export function createView({ hasTabs = () => true } = {}) {
   const curLineEl = el('div', { class: 'wb-curline' });
   const taEl = el('textarea', { class: 'wb-ta', spellcheck: 'false', wrap: 'off' });
   const emptyEl = el('div', { class: 'wb-empty-edit' },
-    el('div', { class: 'wb-empty-ic', html: icon('file-text', 44) }),
-    el('div', { class: 'wb-empty-t', text: '从左侧目录树选择文件开始编辑' }),
+    el('div', { class: 'wb-empty-glow' }),
+    el('div', { class: 'wb-empty-ic', html: icon('terminal-sm', 40) }),
+    el('div', { class: 'wb-empty-t', text: '开始编码' }),
+    el('div', { class: 'wb-empty-sub', text: '从左侧目录树选择文件，或快速打开项目中的文件' }),
+    el('div', { class: 'wb-empty-actions' },
+      el('button', { class: 'wb-empty-btn wb-empty-primary', dataset: { welcome: 'open' }, text: '快速打开文件' }),
+      el('button', { class: 'wb-empty-btn', dataset: { welcome: 'cmd' }, text: '命令面板' }),
+      el('button', { class: 'wb-empty-btn', dataset: { welcome: 'dir' }, text: '选择项目目录' })),
     el('div', { class: 'wb-empty-d hint' },
       el('span', { class: 'kbd', text: 'Ctrl+P' }), el('span', { text: '找文件' }),
-      el('span', { class: 'kbd', text: 'Ctrl+Shift+P' }), el('span', { text: '命令面板' })),
+      el('span', { class: 'kbd', text: 'Ctrl+Shift+P' }), el('span', { text: '命令面板' }),
+      el('span', { class: 'kbd', text: 'Ctrl+`' }), el('span', { text: '终端' })),
   );
   const codeEl = el('div', { class: 'wb-code' }, curLineEl, marksEl, hlEl, taEl);
   /* 首次打开还没有标签：编辑区必须先隐藏，否则空状态和空编辑区会各占半屏 */
@@ -55,8 +62,7 @@ export function createView({ hasTabs = () => true } = {}) {
 
   /* ---------------- 覆盖层：当前行 + 查找命中 ---------------- */
   function caretLine() {
-    const before = taEl.value.slice(0, taEl.selectionStart);
-    return before.split('\n').length - 1;
+    return caretPos(taEl.value, taEl.selectionStart).line - 1;
   }
 
   function paintCurLine() {
@@ -65,7 +71,6 @@ export function createView({ hasTabs = () => true } = {}) {
     if (wrapOn) { curLineEl.classList.add('off'); return; }
     const top = line * metrics.lh - taEl.scrollTop;
     curLineEl.style.transform = `translateY(${top}px)`;
-    curLineEl.style.width = Math.max(codeEl.clientWidth, taEl.scrollWidth) + 'px';
     curLineEl.classList.toggle('off', !hasTabs() || document.activeElement !== taEl);
     const prev = gutterEl.querySelector('.cur');
     if (prev) prev.classList.remove('cur');
@@ -98,7 +103,7 @@ export function createView({ hasTabs = () => true } = {}) {
         class: 'wb-tab' + (i === activeIndex ? ' on' : '') + (dirty ? ' dirty' : '') + (t.external ? ' stale' : ''),
         title: `${t.path}${dirty ? ' · 未保存' : ''}${t.gitLabel ? ' · git: ' + t.gitLabel : ''}`,
       },
-        el('span', { class: 'wb-tab-ic', html: fileIconFor({ name: basename(t.path), type: 'file' }) || icon('file', 13) }),
+        el('span', { class: 'wb-tab-ic', html: icon(fileIconFor({ name: basename(t.path), type: 'file' }) || 'file', 13) }),
         el('span', { class: 'wb-tab-name', text: basename(t.path) }),
         el('span', { class: 'wb-tab-dirty', text: dirty ? '●' : gitMark }),
         el('button', { class: 'wb-tab-x', html: '×', title: '关闭 (Ctrl+W)', onclick: (e) => { e.stopPropagation(); act.close?.(i); } }));
@@ -117,6 +122,18 @@ export function createView({ hasTabs = () => true } = {}) {
       });
       tabsEl.append(tab);
     });
+  }
+
+  /** 输入时仅更新当前标签的脏点/标题，避免每次按键重建整条标签栏。 */
+  function updateTabState(i, tab) {
+    const node = tabsEl.children[i];
+    if (!node || !tab) return;
+    const dirty = tab.text !== tab.saved;
+    node.classList.toggle('dirty', dirty);
+    node.classList.toggle('stale', !!tab.external);
+    const dot = node.querySelector('.wb-tab-dirty');
+    if (dot) dot.textContent = dirty ? '●' : (tab.gitLabel ? tab.gitLabel[0] : '');
+    node.title = `${tab.path}${dirty ? ' · 未保存' : ''}${tab.gitLabel ? ' · git: ' + tab.gitLabel : ''}`;
   }
 
   /* ---------------- 面包屑：项目 / 目录段 / 文件 ---------------- */
@@ -143,6 +160,7 @@ export function createView({ hasTabs = () => true } = {}) {
   /* ---------------- 高亮与行号（行号只在行数变化时重建） ---------------- */
   function reHighlight(text = '', lang = null) {
     hlEl.innerHTML = highlight(text, lang) + '\n';
+    codeEl.classList.remove('typing');
     const lines = text.split('\n').length;
     if (lines !== hlLines) {
       hlLines = lines;
@@ -158,6 +176,15 @@ export function createView({ hasTabs = () => true } = {}) {
     marksEl.style.transform = `translate(${-taEl.scrollLeft}px, ${-taEl.scrollTop}px)`;
     paintCurLine();
   }
+  let overlayRaf = 0;
+  /** 输入后延到下一帧再读滚动位置，避免刚改完文本就强制同步布局。 */
+  function scheduleOverlayScroll() {
+    if (overlayRaf) return;
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(cb, 16);
+    overlayRaf = raf(() => { overlayRaf = 0; syncOverlayScroll(); });
+  }
+  /** 输入期间直接用 textarea 的纯文本显示，避免等待高亮完成才看到输入的字符。 */
+  function setTyping(on) { codeEl.classList.toggle('typing', !!on); }
 
   /** 把光标放到第 line 行（1 起）并滚动到视口中部；状态栏由调用方刷新 */
   function gotoLine(text = '', line = 1) {
@@ -177,9 +204,11 @@ export function createView({ hasTabs = () => true } = {}) {
     }
     const { line, col } = caretPos(taEl.value, taEl.selectionStart);
     const dirty = tab.text !== tab.saved;
+    const selected = Math.abs((taEl.selectionEnd || 0) - (taEl.selectionStart || 0));
     statusEl.innerHTML = [
       `<span class="${dirty ? 'wb-dirty' : 'wb-ok'}">${dirty ? '● 未保存' : '✓ 已保存'}</span>`,
       `<span class="wb-st" data-act="line">行 ${forceLine || line}, 列 ${col}</span>`,
+      selected ? `<span class="wb-st wb-sel">已选 ${selected} 字符</span>` : '',
       `<span class="wb-st" data-act="indent" title="点击切换缩进（当前 ${INDENT_LABEL[indentUnit] || indentUnit}）">缩进 ${INDENT_LABEL[indentUnit] || indentUnit}</span>`,
       `<span class="wb-st" data-act="wrap" title="点击切换软换行">换行 ${wrapOn ? '开' : '关'}</span>`,
       `<span class="wb-st" data-act="lang">${tab.lang ? langLabel(tab.lang) : '纯文本'}</span>`,
@@ -193,7 +222,7 @@ export function createView({ hasTabs = () => true } = {}) {
   return {
     tabsEl, crumbsEl, emptyEl, editWrap, codeEl, gutterEl, hlEl, marksEl, curLineEl, taEl, statusEl,
     metrics, measure, setWrap, get wrapOn() { return wrapOn; },
-    paintCurLine, paintMarks, reHighlight, syncOverlayScroll, gotoLine,
-    renderTabs, renderCrumbs, updateStatus,
+    paintCurLine, paintMarks, reHighlight, setTyping, syncOverlayScroll, scheduleOverlayScroll, gotoLine,
+    renderTabs, renderCrumbs, updateStatus, updateTabState,
   };
 }

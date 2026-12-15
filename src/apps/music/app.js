@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：音乐 —— WebAudio 芯片音源 + 本地音频 + 频谱可视化 */
 import { sound } from '../../system/sdk/audio.js';
 import { el } from '../../system/sdk/dom.js';
@@ -35,6 +36,7 @@ const TRACKS = [
 ];
 
 export default {
+  ai,
   id: 'music',
   title: '音乐',
   width: 780, height: 520,

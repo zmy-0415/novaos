@@ -3,9 +3,13 @@ export const LINE_H = 20;   // 与 workbench.css 的 .wb-ta/.wb-hl/.wb-gutter li
 
 /** 由 textarea 光标偏移计算 1 起的行列 */
 export function caretPos(text = '', offset = 0) {
-  const upto = String(text).slice(0, Math.max(0, Math.min(offset, text.length)));
-  const nl = upto.lastIndexOf('\n');
-  return { line: (nl < 0 ? 0 : upto.slice(0, nl).split('\n').length) + 1, col: offset - nl };
+  const s = String(text);
+  const end = Math.max(0, Math.min(Number(offset) || 0, s.length));
+  let line = 1, col = 1;
+  for (let i = 0; i < end; i++) {
+    if (s.charCodeAt(i) === 10) { line++; col = 1; } else col++;
+  }
+  return { line, col };
 }
 
 /** 第 line 行（1 起）行首在 text 中的字符偏移 */

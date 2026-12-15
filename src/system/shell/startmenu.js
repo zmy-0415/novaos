@@ -16,11 +16,12 @@ class StartMenu {
   init() {
     this.root = document.getElementById('start-menu');
     this.root.innerHTML = '';
+    this._searchTimer = 0;
 
     this.searchInput = el('input', {
       class: 'sm-input',
       placeholder: '搜索应用、文件、设置与命令',
-      oninput: () => this._search(),
+      oninput: () => this._scheduleSearch(),
       onkeydown: e => {
         if (e.isComposing) return;   // 中文输入法候选期间不抢回车/方向键
         if (e.key === 'ArrowDown') { e.preventDefault(); this._moveNav(1); }
@@ -76,14 +77,19 @@ class StartMenu {
     this.renderPinned();          // 最近使用可能已变化
     this.root.classList.add('open');
     this.searchInput.value = '';
+    clearTimeout(this._searchTimer); this._searchTimer = 0;
     this._search();
     /* 无论鼠标点开始按钮还是快捷键唤起，都自动聚焦搜索框：开门即可打字或用方向键选择 */
     setTimeout(() => this.searchInput.focus(), 60);
   }
-  close() { this.root.classList.remove('open'); }
+  close() { clearTimeout(this._searchTimer); this._searchTimer = 0; this.root.classList.remove('open'); }
   toggle() { this.root.classList.contains('open') ? this.close() : this.open(); }
 
   _launch(id, args) { registry.launch(id, args); this.close(); }
+  _scheduleSearch() {
+    clearTimeout(this._searchTimer);
+    this._searchTimer = setTimeout(() => { this._searchTimer = 0; this._search(); }, 70);
+  }
 
   /* ---------- 键盘导航：方向键移动高亮，Enter 执行，Esc 关闭 ---------- */
   _bindNav() {

@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：Nova 浏览器 —— 多标签页 / 历史 / 收藏 / 内部页(nova://) / 白名单 iframe */
 import { ipc } from '../../system/sdk/bus.js';
 import { el } from '../../system/sdk/dom.js';
@@ -94,6 +95,7 @@ async function saveJson(name, data) {
 }
 
 export default {
+  ai,
   id: 'browser',
   title: 'Nova 浏览器',
   width: 1000, height: 700,

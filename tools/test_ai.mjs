@@ -423,5 +423,79 @@ const sysWrite = await toolMethods.execTool.call(toolMethods, { action: 'write_f
 check('execTool：写 /system 仍被拒绝且原因可读', !sysWrite.ok && sysWrite.summary.includes('/system'), sysWrite.summary);
 users.setCurrent(prevUser);
 
+/* ---- 新系统工具：窗口 / 虚拟桌面 / 通用 UI 操作 ---- */
+{
+  const WT = await import('../src/system/shell/aipanel/window-tools.js');
+  const UI = await import('../src/system/shell/aipanel/ui-tools.js');
+  const log = [];
+  const mkWin = (id, appId, title, rect, ext = {}) => ({
+    id, appId, state: 'normal', workspace: 0, _rect: rect,
+    el: { querySelector: () => ({ textContent: title }) },
+    emit(ev) { log.push(`${id}.emit:${ev}`); }, ...ext,
+  });
+  const w1 = mkWin('w1', 'editor', '笔记.js', { x: 10, y: 20, w: 400, h: 300 });
+  const w2 = mkWin('w2', 'explorer', '我的文件', { x: 50, y: 60, w: 600, h: 400 }, {
+    workspace: 1, state: 'minimized',
+    body: { querySelectorAll: () => [], innerText: '界面示例' },
+  });
+  const fakeWm = {
+    windows: new Map([['w1', w1], ['w2', w2]]), current: 0, wsCount: 4, workArea: { w: 1200, h: 700 }, order: [w1],
+    active() { return this.order[this.order.length - 1] || null; },
+    allWindows() { return [...this.windows.values()]; },
+    windowsOf(appId) { return [...this.windows.values()].filter(w => w.appId === appId); },
+    focus(w) { log.push('focus:' + w.id); if (w.state === 'minimized') { w.state = 'normal'; log.push('restore:' + w.id); } this.current = w.workspace; this.order = this.order.filter(x => x !== w); this.order.push(w); },
+    minimize(w) { w.state = 'minimized'; log.push('min:' + w.id); },
+    restore(w) { w.state = 'normal'; log.push('restore:' + w.id); },
+    toggleMax(w) { w.state = w.state === 'maximized' ? 'normal' : 'maximized'; log.push('max:' + w.id); },
+    requestClose(w) { log.push('close:' + w.id); },
+    moveToWorkspace(w, i) { w.workspace = i; log.push('movews:' + w.id + ':' + i); },
+    setWorkspace(i) { this.current = i; log.push('ws:' + i); return i; },
+    switchWorkspace(d) { this.setWorkspace((this.current + d + this.wsCount) % this.wsCount); },
+    snapTo(w, z) { log.push('snap:' + w.id + ':' + z); },
+    showDesktop() { log.push('showdesk'); return true; },
+    interact: { applyRect(w) { log.push('applyRect:' + w.id); } },
+    _emit() {},
+  };
+  const list = WT.listWindowsText(fakeWm);
+  check('window-tools：listWindowsText 带 id/app/标题/状态/工作区', list.includes('w1 | editor | "笔记.js" | normal | 活动 | 工作区 1') && list.includes('w2 | explorer | "我的文件" | minimized'));
+  check('window-tools：resolveWindow 支持 active / id / appId', WT.resolveWindow(fakeWm, 'active') === w1 && WT.resolveWindow(fakeWm, 'w2') === w2 && WT.resolveWindow(fakeWm, 'editor') === w1 && WT.resolveWindow(fakeWm, 'nope') === null);
+  const focusRes = WT.runWindowTool(fakeWm, { op: 'focus', window: 'w2' });
+  check('window-tools：focus 跨工作区会切桌面并恢复最小化', focusRes.ok && fakeWm.current === 1 && w2.state === 'normal' && log.includes('ws:1') && log.includes('focus:w2'), focusRes.summary);
+  fakeWm.setWorkspace(0); w1.state = 'normal';
+  check('window-tools：maximize / unmaximize', WT.runWindowTool(fakeWm, { op: 'maximize', window: 'w1' }).ok && w1.state === 'maximized' && WT.runWindowTool(fakeWm, { op: 'unmaximize', window: 'w1' }).ok && w1.state === 'normal');
+  const mr = WT.runWindowTool(fakeWm, { op: 'set_rect', window: 'w1', x: 20, y: 30, w: 500, h: 350 });
+  check('window-tools：set_rect 更新 _rect 并 applyRect', mr.ok && w1._rect.x === 20 && w1._rect.y === 30 && w1._rect.w === 500 && w1._rect.h === 350 && log.includes('applyRect:w1'), mr.summary);
+  check('window-tools：snap / to_workspace / workspace switch', WT.runWindowTool(fakeWm, { op: 'snap', window: 'w1', zone: 'right' }).ok && log.includes('snap:w1:right') && WT.runWindowTool(fakeWm, { op: 'to_workspace', window: 'w1', workspace: 3 }).ok && w1.workspace === 2 && WT.runWorkspaceTool(fakeWm, { op: 'switch', index: 2 }).ok && fakeWm.current === 1);
+  check('window-tools：无效目标/操作给出可读错误', /未找到窗口/.test(WT.runWindowTool(fakeWm, { window: 'w99' }).summary) && /未知窗口操作/.test(WT.runWindowTool(fakeWm, { window: 'w1', op: 'explode' }).summary));
+  const appsTxt = WT.listAppsText({ list: () => [{ id: 'editor', title: '文本编辑器' }, { id: 'explorer', title: '文件资源管理器' }] }, fakeWm);
+  check('window-tools：listAppsText 带应用 id 与已打开标记', appsTxt.includes('editor — 文本编辑器（已打开 1 个窗口）') && appsTxt.includes('explorer — 文件资源管理器'));
+  check('window-tools：desktopContextLine 带工作区/活动窗口', WT.desktopContextLine(fakeWm).includes('工作区 2/4') && WT.desktopContextLine(fakeWm).includes('w2 explorer'));
+  const snap = UI.runUiTool(fakeWm, { op: 'snapshot', window: 'w2' });
+  check('ui-tools：snapshot 返回窗口信息、界面文字与 ref 区块', snap.ok && snap.summary.includes('窗口 w2') && snap.summary.includes('界面文字：界面示例') && snap.summary.includes('可交互元素 0 个'), snap.summary);
+  check('ui-tools：未知窗口 / 无 ref 失败信息可读', !UI.runUiTool(fakeWm, { op: 'snapshot', window: 'w99' }).ok && /ref .*无效/.test(UI.runUiTool(fakeWm, { op: 'click', window: 'w2', ref: 'e1' }).summary));
+  const prompt2 = toolSystemPrompt({ home: '/home/Alice' });
+  check('toolSystemPrompt：声明窗口/桌面/界面操作协议', ['list_apps', 'list_windows', '"action":"window"', '"action":"workspace"', '"action":"ui"', 'snapshot', 'ref'].every(s => prompt2.includes(s)));
+}
+
+/* ---- 应用级 AI 方法：每个内置应用都要有 ai.js 并挂到 app.js ---- */
+{
+  const fs = await import('node:fs');
+  const cat = fs.readFileSync(new URL('../src/apps/catalog.js', import.meta.url), 'utf8');
+  const ids = [...cat.matchAll(/\{ id: '([^']+)'/g)].map(m => m[1]);
+  const missing = [];
+  for (const id of ids) {
+    const aiUrl = new URL(`../src/apps/${id}/ai.js`, import.meta.url);
+    const appUrl = new URL(`../src/apps/${id}/app.js`, import.meta.url);
+    const aiSrc = fs.existsSync(aiUrl) ? fs.readFileSync(aiUrl, 'utf8') : '';
+    const appSrc = fs.readFileSync(appUrl, 'utf8');
+    if (!aiSrc || !/methods\s*:\s*\{/.test(aiSrc) || !appSrc.includes("import ai from './ai.js'") || !/export default \{\r?\n\s*ai,/.test(appSrc)) missing.push(id);
+  }
+  check('应用 AI 方法：33 个内置应用都声明 ai.js 并挂到 app.js', ids.length === 33 && missing.length === 0, missing.join(', '));
+  const promptApps = toolSystemPrompt({ home: '/home/Alice' });
+  check('toolSystemPrompt：声明 list_app_functions 与 app_call', promptApps.includes('list_app_functions') && promptApps.includes('"action":"app_call"') && promptApps.includes('"app":"calculator"'));
+  const calc = (await import('../src/apps/calculator/ai.js')).default;
+  check('应用 AI 方法：calculator 声明 press/set_expression/get_state', ['press', 'set_expression', 'get_state'].every(n => typeof calc?.methods?.[n]?.handler === 'function' && calc.methods[n].description));
+}
+
 console.log(fail === 0 ? '\nAI 测试全部通过' : `\n${fail} 项失败`);
 process.exit(fail === 0 ? 0 : 1);

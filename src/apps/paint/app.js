@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：画图 —— Canvas 画笔/形状/油漆桶/吸管/撤销，保存到「图片」目录 */
 import { el } from '../../system/sdk/dom.js';
 import { vfs } from '../../system/sdk/fs.js';
@@ -21,6 +22,7 @@ function hexToRgb(hex) {
 }
 
 export default {
+  ai,
   id: 'paint',
   title: '画图',
   width: 900, height: 620,

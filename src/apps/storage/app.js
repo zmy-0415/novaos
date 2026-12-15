@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：存储检查器 —— VFS 节点 / 设置 JSON / 快照 / 搜索索引的只读诊断入口
  *
  * 开发时最常问的三个问题：文件到底存在哪 -> 节点页；当前设置是什么 -> 设置 JSON；
@@ -21,6 +22,7 @@ const TABS = [['overview', '概览'], ['nodes', '节点'], ['settings', '设置 
 const MAX_ROWS = 300;
 
 export default {
+  ai,
   id: 'storage',
   title: '存储检查器',
   width: 920, height: 600,

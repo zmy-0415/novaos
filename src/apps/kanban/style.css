@@ -63,6 +63,20 @@
 .app-kanban .kb-card-n { font-size: 11.5px; margin-top: 3px; line-height: 1.5; }
 .app-kanban .kb-card-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
 .app-kanban .kb-card-meta:empty { display: none; }
+.app-kanban .kb-progress { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
+.app-kanban .kb-progress-bar {
+  flex: 1; height: 4px; border-radius: 3px; overflow: hidden;
+  background: var(--bg-input); border: 1px solid var(--stroke);
+}
+.app-kanban .kb-progress-fill { height: 100%; background: var(--accent); border-radius: 3px; }
+.app-kanban .kb-progress-text { flex: none; font-size: 10.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.app-kanban .kb-checks { display: flex; flex-direction: column; gap: 2px; margin-top: 5px; }
+.app-kanban .kb-check-item { display: flex; align-items: flex-start; gap: 5px; font-size: 11.5px; line-height: 1.4; color: var(--text-2); }
+.app-kanban .kb-check-item.done { color: var(--text-3); }
+.app-kanban .kb-check-item.done .kb-check-text { text-decoration: line-through; }
+.app-kanban .kb-check-card { flex: none; margin: 1px 0 0; accent-color: var(--accent); cursor: pointer; }
+.app-kanban .kb-check-text { min-width: 0; overflow-wrap: anywhere; }
+.app-kanban .kb-check-more { padding-left: 17px; font-size: 10.5px; }
 .app-kanban .kb-tag {
   font-size: 10.5px; padding: 1px 7px; border-radius: 999px; cursor: pointer;
   background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
@@ -86,5 +100,15 @@
 .app-kanban .kb-field .input { width: 100%; }
 .app-kanban .kb-note { resize: vertical; min-height: 70px; font-size: 12.5px; line-height: 1.55; }
 .app-kanban .kb-edit-btns { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.app-kanban .kb-check-list {
+  display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow: auto;
+}
+.app-kanban .kb-check-row { display: flex; align-items: center; gap: 6px; }
+.app-kanban .kb-check-row .input { flex: 1; height: 28px; font-size: 12px; }
+.app-kanban .kb-check { flex: none; accent-color: var(--accent); cursor: pointer; }
+.app-kanban .kb-check-del { flex: none; padding: 3px 7px; }
+.app-kanban .kb-check-add { display: flex; gap: 6px; margin-top: 5px; }
+.app-kanban .kb-check-add .input { flex: 1; height: 28px; font-size: 12px; }
+.app-kanban .kb-check-empty { padding: 3px 2px; font-size: 11.5px; }
 
 .app-kanban .kb-foot { flex: none; padding: 5px 12px; border-top: 1px solid var(--stroke); background: var(--bg-card); }

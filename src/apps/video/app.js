@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：视频播放器 —— VFS 媒体库扫描 + 播放列表 + 本地文件临时播放
  * VFS 中的视频以 dataURL 存储（大文件走 OPFS 引用，经 vfs.read 统一取回）；
  * "打开本地文件"仅生成会话级 objectURL，不写入磁盘
@@ -23,6 +24,7 @@ useStyle(import.meta.url);
 const VIDEO_RE = /\.(mp4|m4v|webm|mov|mkv|ogv|avi)$/i;
 const isVideo = n => n.type === 'file' && (n.mime?.startsWith('video/') || VIDEO_RE.test(n.name));
 export default {
+  ai,
   id: 'video',
   title: '视频播放器',
   width: 860, height: 560,

@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用模板：Hello —— 新应用开发的活骨架，照着改即可。
  * 演示：窗口 DOM 构建、args 传参、设置持久化、系统通知、VFS 读写、事件监听、清理。
  */
@@ -16,6 +17,7 @@ import { users } from '../../system/sdk/users.js';
 useStyle(import.meta.url);
 
 export default {
+  ai,
   id: 'hello',
   title: 'Hello 示例',
   width: 420, height: 320,

@@ -53,6 +53,12 @@ const suites = [
   ['日志检视器拆分（loader/query/渲染片段）', 'test_logview_lib.mjs'],
   ['驱动层（端口契约 / NetError / 宿主协议 / PBKDF2）', 'test_drivers.mjs'],
   ['功能优化（开始菜单命令 / 壁纸循环 / 设置与会话落盘）', 'test_features.mjs'],
+  ['Markdown 编辑器（大纲 / 统计 / 任务切换）', 'test_markdown.mjs'],
+  ['文本编辑器（标签会话 / 恢复 / diff）', 'test_editor.mjs'],
+  ['轻量表格（撤销重做 / 区域操作 / 文档）', 'test_sheet.mjs'],
+  ['Java 运行台（IDEA 配置 / 启动命令 / 宿主扫描）', 'test_javarun.mjs'],
+  ['数据库工作台（SQL 拆分 / 导出 / 宿主 SQLite）', 'test_database.mjs'],
+  ['SSH 工作台（命令 / 端口转发 / SFTP / 目录解析）', 'test_ssh.mjs'],
   ['静态完整性（导入可解析 / 页面引用 / SW 清单 / manifest）', 'test_static.mjs'],
 ];
 

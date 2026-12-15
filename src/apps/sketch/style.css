@@ -26,6 +26,10 @@
   background-size: 20px 20px;
   contain: layout paint;
 }
+.app-sketch .sk-stage {
+  position: absolute; left: 0; top: 0; width: 2400px; height: 1600px;
+  transform-origin: 0 0;
+}
 .app-sketch .sk-edges { position: absolute; inset: 0; pointer-events: none; }
 .app-sketch .sk-edges line { stroke: #7d8590; stroke-width: 1.6; }
 .app-sketch .sk-edges .sk-edge-hit { stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
@@ -47,6 +51,19 @@
 .app-sketch .sk-text { border-color: transparent !important; }
 .app-sketch .sk-node.sel { box-shadow: 0 0 0 2.5px var(--accent); z-index: 3; }
 .app-sketch .sk-node.src { box-shadow: 0 0 0 2.5px var(--ok); z-index: 3; }
+.app-sketch .sk-handle {
+  position: absolute; width: 9px; height: 9px; box-sizing: border-box; z-index: 6;
+  background: var(--bg-window-solid); border: 1.5px solid var(--accent);
+  border-radius: 3px; touch-action: none;
+}
+.app-sketch .sk-h-nw { left: -5px; top: -5px; cursor: nwse-resize; }
+.app-sketch .sk-h-n { left: 50%; top: -5px; margin-left: -4px; cursor: ns-resize; }
+.app-sketch .sk-h-ne { right: -5px; top: -5px; cursor: nesw-resize; }
+.app-sketch .sk-h-e { right: -5px; top: 50%; margin-top: -4px; cursor: ew-resize; }
+.app-sketch .sk-h-se { right: -5px; bottom: -5px; cursor: nwse-resize; }
+.app-sketch .sk-h-s { left: 50%; bottom: -5px; margin-left: -4px; cursor: ns-resize; }
+.app-sketch .sk-h-sw { left: -5px; bottom: -5px; cursor: nesw-resize; }
+.app-sketch .sk-h-w { left: -5px; top: 50%; margin-top: -4px; cursor: ew-resize; }
 .app-sketch .sk-node-t {
   max-width: 92%; text-align: center; font-size: 13px; line-height: 1.45; color: var(--text);
   overflow: hidden; white-space: pre-wrap; word-break: break-all; outline: none; cursor: text;
@@ -55,4 +72,8 @@
 .app-sketch .sk-note .sk-node-t { font-size: 12.5px; color: #3d3a2a; }
 
 /* ---------------- 底部 ---------------- */
-.app-sketch .sk-foot { flex: none; padding: 5px 12px; border-top: 1px solid var(--stroke); background: var(--bg-card); min-height: 24px; }
+.app-sketch .sk-foot {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-top: 1px solid var(--stroke); background: var(--bg-card); min-height: 24px;
+}
+.app-sketch .sk-zoom-label { min-width: 42px; text-align: center; font-size: 11.5px; color: var(--text-3); }

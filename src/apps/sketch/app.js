@@ -1,25 +1,16 @@
+import ai from './ai.js';
 /* NovaOS 应用：设计白板 —— 架构图/流程图/脑图草图，数据存为 *.sketch.json
  * 形状节点 + 连线 + 文本便签；网格吸附；导出 PNG；文件可被资源管理器/终端/AI 读写。
  */
 import { ipc } from '../../system/sdk/bus.js';
-import { el, escapeHtml } from '../../system/sdk/dom.js';
-import { pickFile } from '../../system/sdk/filepicker.js';
-import { vfs } from '../../system/sdk/fs.js';
+import { el } from '../../system/sdk/dom.js';
 import { icon } from '../../system/sdk/icons.js';
 import { modal } from '../../system/sdk/modal.js';
-import { notify } from '../../system/sdk/notify.js';
 import { useStyle } from '../../system/sdk/style.js';
-import { users } from '../../system/sdk/users.js';
-
-
-
-
-
-
-
-import { newSketch, parseSketch, addNode, removeNode, addEdge, removeEdge, moveNode, snap, center, bounds, DEFAULTS } from './lib/model.js';
-
-
+import { newSketch, parseSketch, addNode, removeNode, addEdge, removeEdge, snap, center, bounds, DEFAULTS } from './lib/model.js';
+import { createHistory } from './lib/history.js';
+import { exportSketchPng } from './lib/export.js';
+import { createSketchFiles } from './lib/files.js';
 useStyle(import.meta.url);
 
 const WORLD = { w: 2400, h: 1600 };
@@ -27,9 +18,9 @@ const TOOLS = [
   ['rect', '矩形', 'chrome-max'], ['ellipse', '椭圆', 'globe'], ['diamond', '判断', 'minus'],
   ['note', '便签', 'file-text'], ['text', '文本', 'pencil'],
 ];
-const sketchDir = () => `${users.homeOf()}/文档/设计`;
-
+const HANDLE_CORNERS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 export default {
+  ai,
   id: 'sketch', title: '设计白板', width: 1160, height: 760,
   singleton: true,
 
@@ -41,6 +32,8 @@ export default {
     let connectFrom = null;         // 连线模式：起点节点 id
     let connecting = false;
     let dragging = false;           // 拖拽中：抑制文本 blur 提交触发的整层重建
+    let zoom = 1;
+    const history = createHistory(80);
 
     /* ---------------- 头部 ---------------- */
     const nameEl = el('span', { class: 'sk-name', text: sk.name, title: '点击重命名' });
@@ -56,34 +49,110 @@ export default {
       render();
     } });
     const btnDel = el('button', { class: 'btn sm ghost', title: '删除所选 (Del)', html: icon('trash', 13), onclick: deleteSel });
+    const btnUndo = el('button', { class: 'btn sm ghost', title: '撤销 (Ctrl+Z)', text: '↶', onclick: undo });
+    const btnRedo = el('button', { class: 'btn sm ghost', title: '重做 (Ctrl+Y)', text: '↷', onclick: redo });
     const btnPng = el('button', { class: 'btn sm', html: icon('image', 13) + ' 导出 PNG', onclick: exportPng });
-    const btnNew = el('button', { class: 'btn sm', html: icon('plus', 13) + ' 新建', onclick: newDialog });
-    const btnOpen = el('button', { class: 'btn sm', html: icon('folder', 13) + ' 打开', onclick: openDialog });
+    const btnNew = el('button', { class: 'btn sm', html: icon('plus', 13) + ' 新建', onclick: () => newDialog() });
+    const btnOpen = el('button', { class: 'btn sm', html: icon('folder', 13) + ' 打开', onclick: () => openDialog() });
     const btnSave = el('button', { class: 'btn sm primary', html: icon('save', 13) + ' 保存', onclick: () => save(true) });
 
-    const world = el('div', { class: 'sk-world' });
+    const stage = el('div', { class: 'sk-stage' });
+    const world = el('div', { class: 'sk-world' }, stage);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'sk-edges');
     svg.setAttribute('width', WORLD.w); svg.setAttribute('height', WORLD.h);
     const layer = el('div', { class: 'sk-nodes' });
-    world.append(svg, layer);
+    stage.append(svg, layer);
     const canvas = el('div', { class: 'sk-canvas' }, world);
+    const zoomLabel = el('span', { class: 'sk-zoom-label mono', text: '100%' });
+    const btnZoomOut = el('button', { class: 'btn sm', title: '缩小 (Ctrl+-)', text: '−', onclick: () => setZoom(zoom / 1.25) });
+    const btnZoomIn = el('button', { class: 'btn sm', title: '放大 (Ctrl+=)', text: '+', onclick: () => setZoom(zoom * 1.25) });
+    const btnZoomFit = el('button', { class: 'btn sm', title: '适应内容 (Ctrl+0)', text: '适应', onclick: fitZoom });
 
     win.body.classList.add('app-sketch');
     win.body.append(
       el('div', { class: 'sk-head' },
         el('span', { class: 'sk-ic', html: icon('palette', 18) }), nameEl, fileEl,
         el('span', { class: 'grow' }),
-        ...TOOLS.map(([t]) => toolBtns[t]), btnConnect, btnDel,
+        ...TOOLS.map(([t]) => toolBtns[t]), btnConnect, btnDel, btnUndo, btnRedo,
         el('span', { class: 'sk-sep' }), btnPng, btnNew, btnOpen, btnSave,
       ),
       canvas,
-      el('div', { class: 'sk-foot' }, hintEl),
+      el('div', { class: 'sk-foot' }, hintEl, el('span', { class: 'grow' }),
+        btnZoomOut, zoomLabel, btnZoomIn, btnZoomFit),
     );
     nameEl.addEventListener('click', async () => {
       const v = await modal.prompt({ title: '白板名称', value: sk.name });
       if (v) { sk.name = v; markDirty(); render(); }
     });
+
+    /* ---------------- 撤销 / 重做 ---------------- */
+    function snapshot() { return JSON.stringify(sk); }
+    function pushUndo(raw = snapshot()) {
+      history.push(raw);
+      updateUndoButtons();
+    }
+    function updateUndoButtons() {
+      btnUndo.disabled = !history.canUndo;
+      btnRedo.disabled = !history.canRedo;
+    }
+    function applySnapshot(raw) {
+      try { sk = parseSketch(raw); } catch { return; }
+      sel = null; connectFrom = null;
+      render();
+    }
+    function undo() {
+      const prev = history.undo(snapshot());
+      if (!prev) return;
+      applySnapshot(prev);
+      updateUndoButtons();
+      markDirty();
+    }
+    function redo() {
+      const next = history.redo(snapshot());
+      if (!next) return;
+      applySnapshot(next);
+      updateUndoButtons();
+      markDirty();
+    }
+
+    /* ---------------- 缩放 ---------------- */
+    function applyZoom() {
+      stage.style.transform = `scale(${zoom})`;
+      world.style.width = `${WORLD.w * zoom}px`;
+      world.style.height = `${WORLD.h * zoom}px`;
+      world.style.backgroundSize = `${20 * zoom}px ${20 * zoom}px`;
+      zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+    }
+    function setZoom(next) {
+      const target = Math.min(2.5, Math.max(0.25, Math.round(next * 100) / 100));
+      if (target === zoom) return;
+      const cx = (canvas.scrollLeft + canvas.clientWidth / 2) / zoom;
+      const cy = (canvas.scrollTop + canvas.clientHeight / 2) / zoom;
+      zoom = target;
+      applyZoom();
+      canvas.scrollLeft = Math.max(0, cx * zoom - canvas.clientWidth / 2);
+      canvas.scrollTop = Math.max(0, cy * zoom - canvas.clientHeight / 2);
+    }
+    function fitZoom() {
+      if (!sk.nodes.length) {
+        zoom = 1;
+        applyZoom();
+        canvas.scrollLeft = 0;
+        canvas.scrollTop = 0;
+        return;
+      }
+      const bb = bounds(sk);
+      const pad = 70;
+      const z = Math.min(
+        (canvas.clientWidth - pad * 2) / Math.max(1, bb.w),
+        (canvas.clientHeight - pad * 2) / Math.max(1, bb.h),
+      );
+      zoom = Math.min(1.5, Math.max(0.25, Math.floor(z * 100) / 100));
+      applyZoom();
+      canvas.scrollLeft = Math.max(0, bb.x * zoom - pad);
+      canvas.scrollTop = Math.max(0, bb.y * zoom - pad);
+    }
 
     /* ---------------- 渲染 ---------------- */
     function render() {
@@ -91,19 +160,32 @@ export default {
       fileEl.textContent = path ? path.replace(/^.*\/文档\//, '') : '（未保存）';
       hintEl.textContent = connecting
         ? (connectFrom ? '连线：起点已选，点击目标节点完成' : '连线：点击起点节点')
-        : (sel ? 'Del 删除所选 · 双击编辑文字 · 拖拽移动' : '点工具加形状 · 拖拽移动 · 双击编辑 · 「连线」后依次点两个节点');
+        : (sel ? 'Del 删除 · Ctrl+D 复制 · 双击编辑 · 拖动右下手柄缩放 · 滚轮/按钮缩放' : '点工具加形状 · 拖拽移动 · 双击编辑 · 「连线」后依次点两个节点');
       layer.innerHTML = '';
       for (const n of sk.nodes) layer.append(nodeEl(n));
       renderEdges();
     }
 
     function nodeEl(n) {
+      const selected = sel?.kind === 'node' && sel.id === n.id;
+      const kids = [el('div', { class: 'sk-node-t', text: n.text || '' })];
+      if (selected && n.type !== 'diamond') {
+        for (const corner of HANDLE_CORNERS) {
+          kids.push(el('span', { class: `sk-handle sk-h-${corner}`, 'data-corner': corner, title: '拖动调整大小' }));
+        }
+      }
       const d = el('div', {
         class: `sk-node sk-${n.type}` + (sel?.kind === 'node' && sel.id === n.id ? ' sel' : '') + (connectFrom === n.id ? ' src' : ''),
         style: { left: n.x + 'px', top: n.y + 'px', width: n.w + 'px', height: n.h + 'px', background: n.fill, borderColor: n.stroke },
         'data-id': n.id,
-      }, el('div', { class: 'sk-node-t', text: n.text || '' }));
-      d.addEventListener('pointerdown', e => onNodePointer(e, n, d));
+      }, ...kids);
+      d.addEventListener('pointerdown', e => {
+        if (!connecting) {
+          const handle = e.target?.closest?.('.sk-handle');
+          if (handle) { e.stopPropagation(); startResize(e, n, handle.dataset.corner); return; }
+        }
+        onNodePointer(e, n, d);
+      });
       d.addEventListener('dblclick', e => { e.stopPropagation(); editText(n, d); });
       return d;
     }
@@ -137,7 +219,7 @@ export default {
         hit.addEventListener('dblclick', async ev => {
           ev.stopPropagation();
           const v = await modal.prompt({ title: '连线标注', value: e.label });
-          if (v !== null) { e.label = v; markDirty(); render(); }
+          if (v !== null && v !== e.label) { pushUndo(); e.label = v; markDirty(); render(); }
         });
         svg.append(g);
         const rec = { line, hit, t, a, b };
@@ -163,12 +245,61 @@ export default {
     /* ---------------- 交互 ---------------- */
     function placeNode(type) {
       const c = canvas;
-      const x = snap(c.scrollLeft + c.clientWidth / 2 - DEFAULTS[type].w / 2 + (Math.random() * 60 - 30));
-      const y = snap(c.scrollTop + c.clientHeight / 2 - DEFAULTS[type].h / 2 + (Math.random() * 60 - 30));
+      const x = snap((c.scrollLeft + c.clientWidth / 2) / zoom - DEFAULTS[type].w / 2 + (Math.random() * 60 - 30));
+      const y = snap((c.scrollTop + c.clientHeight / 2) / zoom - DEFAULTS[type].h / 2 + (Math.random() * 60 - 30));
+      pushUndo();
       const n = addNode(sk, type, x, y, type === 'note' ? '' : '');
       sel = { kind: 'node', id: n.id };
       markDirty(); render();
       if (type !== 'text') editText(n, layer.querySelector(`[data-id="${n.id}"]`));
+    }
+
+    function startResize(e, n, corner) {
+      if (connecting || !corner) return;
+      e.preventDefault?.();
+      const sx = e.clientX, sy = e.clientY;
+      const ox = n.x, oy = n.y, ow = n.w, oh = n.h;
+      const before = snapshot();
+      let raf = 0, last = null, moved = false;
+      const move = (ev) => {
+        last = ev;
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          if (!last) return;
+          const dx = (last.clientX - sx) / zoom, dy = (last.clientY - sy) / zoom;
+          let x = ox, y = oy, w = ow, h = oh;
+          if (corner.includes('e')) w = ow + dx;
+          if (corner.includes('s')) h = oh + dy;
+          if (corner.includes('w')) { w = ow - dx; x = ox + dx; }
+          if (corner.includes('n')) { h = oh - dy; y = oy + dy; }
+          w = Math.max(24, snap(w));
+          h = Math.max(24, snap(h));
+          if (corner.includes('w')) x = snap(ox + ow - w);
+          if (corner.includes('n')) y = snap(oy + oh - h);
+          n.x = x; n.y = y; n.w = w; n.h = h;
+          const el = layer.querySelector(`[data-id="${n.id}"]`);
+          if (el) {
+            el.style.left = x + 'px'; el.style.top = y + 'px';
+            el.style.width = w + 'px'; el.style.height = h + 'px';
+          }
+          refreshEdgesOf(n.id);
+          moved = true;
+        });
+      };
+      const up = () => {
+        if (raf) cancelAnimationFrame(raf);
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        dragging = false;
+        if (!moved) return;
+        pushUndo(before);
+        markDirty();
+        render();
+      };
+      dragging = true;
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
     }
 
     function onNodePointer(e, n, d) {
@@ -176,6 +307,7 @@ export default {
       if (connecting) {
         if (!connectFrom) { connectFrom = n.id; render(); }
         else if (connectFrom !== n.id) {
+          pushUndo();
           addEdge(sk, connectFrom, n.id);
           connectFrom = null;
           markDirty(); render();
@@ -185,8 +317,15 @@ export default {
       sel = { kind: 'node', id: n.id };
       /* 只切选中类，不 render()：重建会让闭包里的 d 脱离 DOM，拖拽位移就看不见了 */
       layer.querySelectorAll('.sk-node.sel').forEach(x => x.classList.remove('sel'));
+      layer.querySelectorAll('.sk-handle').forEach(x => x.remove());
       d.classList.add('sel');
+      if (n.type !== 'diamond') {
+        for (const corner of HANDLE_CORNERS) {
+          d.append(el('span', { class: `sk-handle sk-h-${corner}`, 'data-corner': corner, title: '拖动调整大小' }));
+        }
+      }
       const sx = e.clientX, sy = e.clientY, ox = n.x, oy = n.y;
+      const before = snapshot();
       /* 拖拽期间关闭窗口毛玻璃：backdrop-filter 每帧重合成是卡顿主因 */
       const bf = win.el.style.backdropFilter || getComputedStyle(win.el).backdropFilter;
       win.el.style.backdropFilter = 'none';
@@ -200,8 +339,8 @@ export default {
         raf = requestAnimationFrame(() => {
           raf = 0;
           if (!last) return;
-          n.x = snap(ox + last.clientX - sx);
-          n.y = snap(oy + last.clientY - sy);
+          n.x = snap(ox + (last.clientX - sx) / zoom);
+          n.y = snap(oy + (last.clientY - sy) / zoom);
           const el = liveEl();
           if (el) { el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; }
           refreshEdgesOf(n.id);
@@ -214,7 +353,10 @@ export default {
         win.el.style.backdropFilter = bf && bf !== 'none' ? bf : '';
         win.el.style.webkitBackdropFilter = win.el.style.backdropFilter;
         dragging = false;
-        if (ev.clientX !== sx || ev.clientY !== sy) markDirty();
+        if (ev.clientX !== sx || ev.clientY !== sy) {
+          pushUndo(before);
+          markDirty();
+        }
       };
       dragging = true;
       window.addEventListener('pointermove', move);
@@ -230,7 +372,10 @@ export default {
       rng.selectNodeContents(tEl); sel0.removeAllRanges(); sel0.addRange(rng);
       const done = (commit) => {
         tEl.contentEditable = 'false';
-        if (commit) { n.text = tEl.textContent.trim(); markDirty(); }
+        if (commit) {
+          const next = tEl.textContent.trim();
+          if (next !== n.text) { pushUndo(); n.text = next; markDirty(); }
+        }
         if (!dragging) render();
         tEl.removeEventListener('blur', onBlur); tEl.removeEventListener('keydown', onKey);
       };
@@ -246,13 +391,30 @@ export default {
 
     function deleteSel() {
       if (!sel) return;
+      pushUndo();
       if (sel.kind === 'node') removeNode(sk, sel.id);
       else removeEdge(sk, sel.id);
       sel = null;
       markDirty(); render();
     }
+    function duplicateSel() {
+      if (sel?.kind !== 'node') return;
+      const src = sk.nodes.find(n => n.id === sel.id);
+      if (!src) return;
+      const before = snapshot();
+      const n = addNode(sk, src.type, snap(src.x + 20), snap(src.y + 20), src.text);
+      n.w = src.w; n.h = src.h; n.fill = src.fill; n.stroke = src.stroke;
+      sel = { kind: 'node', id: n.id };
+      pushUndo(before);
+      markDirty(); render();
+    }
 
     canvas.addEventListener('pointerdown', () => { sel = null; render(); });
+    canvas.addEventListener('wheel', e => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setZoom(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12));
+    }, { passive: false });
     /* 滚动画布同样会触发窗口毛玻璃重合成：滚动期间临时关闭，停 250ms 后恢复 */
     let scrollTimer = 0;
     canvas.addEventListener('scroll', () => {
@@ -262,58 +424,37 @@ export default {
     }, { passive: true });
     const keyH = (e) => {
       if (e.target.isContentEditable) return;
-      if (e.key === 'Delete' || e.key === 'Backspace') { deleteSel(); }
-      else if (e.key === 'Escape') { connecting = false; connectFrom = null; btnConnect.classList.remove('on'); sel = null; render(); }
+      const mod = e.ctrlKey || e.metaKey;
+      const key = String(e.key).toLowerCase();
+      if (mod && key === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+      } else if (mod && key === 'y') {
+        e.preventDefault();
+        redo();
+      } else if (mod && key === 'd') {
+        e.preventDefault();
+        duplicateSel();
+      } else if (mod && (key === '=' || key === '+')) {
+        e.preventDefault();
+        setZoom(zoom * 1.25);
+      } else if (mod && key === '-') {
+        e.preventDefault();
+        setZoom(zoom / 1.25);
+      } else if (mod && key === '0') {
+        e.preventDefault();
+        fitZoom();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        deleteSel();
+      } else if (e.key === 'Escape') {
+        connecting = false; connectFrom = null; btnConnect.classList.remove('on'); sel = null; render();
+      }
     };
     win.el.addEventListener('keydown', keyH);
 
     /* ---------------- PNG 导出 ---------------- */
     async function exportPng() {
-      if (!sk.nodes.length) return modal.alert({ title: '导出 PNG', message: '白板还是空的。' });
-      const pad = 40;
-      const bb = bounds(sk);
-      const cv = document.createElement('canvas');
-      cv.width = Math.ceil(bb.w + pad * 2); cv.height = Math.ceil(bb.h + pad * 2);
-      const g = cv.getContext('2d');
-      g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height);
-      g.translate(pad - bb.x, pad - bb.y);
-      const byId = new Map(sk.nodes.map(n => [n.id, n]));
-      g.strokeStyle = '#7d8590'; g.lineWidth = 1.6;
-      for (const e of sk.edges) {
-        const a = byId.get(e.from), b = byId.get(e.to);
-        if (!a || !b) continue;
-        const p1 = center(a), p2 = center(b);
-        g.beginPath(); g.moveTo(p1.x, p1.y); g.lineTo(p2.x, p2.y); g.stroke();
-        const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-        g.beginPath();
-        g.moveTo(p2.x, p2.y);
-        g.lineTo(p2.x - 12 * Math.cos(ang - 0.4), p2.y - 12 * Math.sin(ang - 0.4));
-        g.lineTo(p2.x - 12 * Math.cos(ang + 0.4), p2.y - 12 * Math.sin(ang + 0.4));
-        g.closePath(); g.fillStyle = '#7d8590'; g.fill();
-        if (e.label) { g.fillStyle = '#57606a'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.fillText(e.label, (p1.x + p2.x) / 2, (p1.y + p2.y) / 2 - 6); }
-      }
-      for (const n of sk.nodes) {
-        g.fillStyle = n.fill === 'transparent' ? 'rgba(0,0,0,0)' : n.fill;
-        g.strokeStyle = n.stroke === 'transparent' ? 'rgba(0,0,0,0)' : n.stroke;
-        g.beginPath();
-        if (n.type === 'ellipse') g.ellipse(n.x + n.w / 2, n.y + n.h / 2, n.w / 2, n.h / 2, 0, 0, Math.PI * 2);
-        else if (n.type === 'diamond') { g.moveTo(n.x + n.w / 2, n.y); g.lineTo(n.x + n.w, n.y + n.h / 2); g.lineTo(n.x + n.w / 2, n.y + n.h); g.lineTo(n.x, n.y + n.h / 2); g.closePath(); }
-        else if (g.roundRect) g.roundRect(n.x, n.y, n.w, n.h, n.type === 'note' ? 4 : 8);
-        else g.rect(n.x, n.y, n.w, n.h);
-        if (n.type !== 'text') { g.fill(); g.stroke(); }
-        if (n.text) {
-          g.fillStyle = '#1b1d20'; g.font = `${n.type === 'note' ? 13 : 13}px sans-serif`; g.textAlign = 'center';
-          const words = n.text.split('\n');
-          words.slice(0, 5).forEach((w, i) => g.fillText(w.length > 18 ? w.slice(0, 18) + '…' : w, n.x + n.w / 2, n.y + n.h / 2 + (i - (words.length - 1) / 2) * 16 + 4));
-        }
-      }
-      const name = `${sk.name}-${Date.now().toString(36)}.png`;
-      const dir = `${users.homeOf()}/图片`;
-      try {
-        await vfs.ensureDir(dir);
-        await vfs.write(`${dir}/${name}`, cv.toDataURL('image/png'), { mime: 'image/png' });
-        notify.push({ title: '已导出 PNG', body: `${name} 存入「图片」`, icon: 'image', source: '设计白板' });
-      } catch (e) { modal.alert({ title: '导出失败', message: String(e?.message || e) }); }
+      await exportSketchPng(sk);
     }
 
     /* ---------------- 文件 ---------------- */
@@ -322,49 +463,29 @@ export default {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => save(false), 1500);
     }
-    async function save(explicit) {
-      try {
-        if (!path) {
-          const v = await modal.prompt({ title: '保存白板', label: '存为（~/文档/设计/ 下）', value: `${sk.name}.sketch.json` });
-          if (!v) return;
-          path = `${sketchDir()}/${v.replace(/\.sketch\.json$/i, '')}.sketch.json`;
-        }
-        await vfs.ensureDir(sketchDir());
-        await vfs.write(path, JSON.stringify(sk, null, 2));
-        dirty = false;
-        render();
-        if (explicit) notify.push({ title: '白板已保存', body: path, icon: 'palette', source: '设计白板' });
-      } catch (e) { modal.alert({ title: '保存失败', message: String(e?.message || e) }); }
-    }
-    async function openDialog() {
-      /* 统一文件选择器：默认落在白板目录，但可以切到任意目录去找 */
-      const p = await pickFile({
-        title: '打开白板', accept: ['.sketch.json'], startDir: sketchDir(),
-        hintText: '白板文件是 *.sketch.json；没有的话点「新建」开始',
-      });
-      if (p) await loadFile(p);
-    }
-    async function newDialog() {
-      const v = await modal.prompt({ title: '新建白板', label: '名称', value: '新白板' });
-      if (!v) return;
-      sk = newSketch(v); path = null; dirty = true; sel = null; render(); save(false);
-    }
-    async function loadFile(p) {
-      try { sk = parseSketch(await vfs.read(p)); path = p; dirty = false; sel = null; render(); }
-      /* 打不开要挡住用户：只闪一条 toast，看起来就像"点了没反应" */
-      catch (e) { modal.alert({ title: '白板打开失败', message: `${p}\n${String(e?.message || e)}` }); }
-    }
+    const sketchFiles = createSketchFiles({
+      getSketch: () => sk,
+      setSketch: (v) => { sk = v; },
+      getPath: () => path,
+      setPath: (p) => { path = p; },
+      setDirty: (d) => { dirty = d; },
+      onNew: () => {
+        sel = null; history.clear(); updateUndoButtons();
+        zoom = 1; applyZoom(); render();
+      },
+      onLoaded: () => {
+        sel = null; connectFrom = null;
+        history.clear(); updateUndoButtons();
+        render(); fitZoom();
+      },
+      refresh: render,
+    });
+    const { save, openDialog, newDialog, loadFile, restoreLast } = sketchFiles;
 
-    (async () => {
-      if (ctx.args?.path) return loadFile(ctx.args.path);
-      /* 默认拉起最近的一块白板（与看板行为一致） */
-      try {
-        const nodes = (await vfs.list(sketchDir())).filter(n => /\.sketch\.json$/i.test(n.name))
-          .sort((a, b) => (b.modified || 0) - (a.modified || 0));
-        if (nodes.length) return loadFile(`${sketchDir()}/${nodes[0].name}`);
-      } catch { /* 首次使用：空白白板 */ }
-      render();
-    })();
+    applyZoom();
+    updateUndoButtons();
+    if (ctx.args?.path) loadFile(ctx.args.path);
+    else restoreLast().then(ok => { if (!ok) render(); });
     const offOpen = ctx.ipc.on('sketch/open', ({ path: p } = {}) => { if (p) loadFile(p); });
 
     render();

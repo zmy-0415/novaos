@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：贪吃蛇 —— Canvas / 方向键·WASD / 三档速度 / 暂停 / 最佳纪录 */
 import { sound } from '../../system/sdk/audio.js';
 import { el } from '../../system/sdk/dom.js';
@@ -16,6 +17,7 @@ const CELL = 20;
 const SPEEDS = { slow: { label: '慢速', ms: 165 }, mid: { label: '中速', ms: 105 }, fast: { label: '快速', ms: 70 } };
 
 export default {
+  ai,
   id: 'snake',
   title: '贪吃蛇',
   width: 500, height: 570,

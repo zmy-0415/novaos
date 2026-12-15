@@ -287,6 +287,28 @@ const APP = {
     `<rect x="5" y="6" width="38" height="36" rx="8" fill="url(#ngip)"/>
      <path d="M9 26h7l3-8 5 16 4-10 3 2h8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
      <circle cx="12" cy="13" r="2" fill="#fef08a"/>`),
+  javarun: tile(
+    '<linearGradient id="ngjr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fb923c"/><stop offset="1" stop-color="#d9480f"/></linearGradient>',
+    `<rect x="5" y="5" width="38" height="38" rx="9" fill="#111827"/>
+     <path d="M14 15h20v15a7 7 0 0 1-7 7h-6a7 7 0 0 1-7-7z" fill="url(#ngjr)"/>
+     <path d="M14 15h20v4H14z" fill="#fed7aa" opacity=".8"/>
+     <path d="M22 9c-2 3 2 4 0 7M28 9c-2 3 2 4 0 7" stroke="#fb923c" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+     <path d="M25 21v9m0 0-4-3m4 3 4-3" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`),
+  database: tile(
+    '<linearGradient id="ngdb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#2563eb"/></linearGradient>',
+    `<rect x="5" y="5" width="38" height="38" rx="9" fill="#0b1729"/>
+     <ellipse cx="24" cy="12" rx="12" ry="4.5" fill="#bae6fd"/>
+     <path d="M12 12v9c0 2.6 5.4 4.7 12 4.7s12-2.1 12-4.7v-9z" fill="url(#ngdb)"/>
+     <path d="M12 22v9c0 2.6 5.4 4.7 12 4.7s12-2.1 12-4.7v-9z" fill="url(#ngdb)" opacity=".8"/>
+     <path d="M12 22c0 2.6 5.4 4.7 12 4.7s12-2.1 12-4.7" fill="none" stroke="#e0f2fe" stroke-width="2" opacity=".7"/>
+     <path d="M18 11h12M18 20.5h12M18 30h7" stroke="#f8fafc" stroke-width="2" stroke-linecap="round" opacity=".88"/>`),
+  ssh: tile(
+    '<linearGradient id="ngssh" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#0f766e"/></linearGradient>',
+    `<rect x="5" y="5" width="38" height="38" rx="9" fill="#0c1d1c"/>
+     <path d="M24 9l12 4.8v10.4C36 33.6 30.8 38 24 40c-6.8-2-12-6.4-12-15.8V13.8z" fill="url(#ngssh)"/>
+     <circle cx="24" cy="22" r="4.2" fill="#eafff7"/>
+     <path d="M24 25v7" stroke="#eafff7" stroke-width="3" stroke-linecap="round"/>
+     <path d="M12 12l8 8M36 12l-8 8" stroke="#a7f3d0" stroke-width="1.6" fill="none" opacity=".4"/>`),
 };
 
 export function appIcon(id, size = 32) {

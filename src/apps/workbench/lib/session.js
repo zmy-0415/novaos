@@ -31,6 +31,8 @@ export function createSession(deps) {
   let active = -1;
   let persistTimer = 0;
   let hlTimer = 0;
+  let statusRaf = 0;
+  const closedStack = [];
 
   const tabAt = (i) => tabs[i];
   const activeTab = () => tabs[active];
@@ -51,6 +53,11 @@ export function createSession(deps) {
 
   function refreshStatus(forceLine) {
     view.updateStatus(statusInfo(), forceLine);
+  }
+  function scheduleRefreshStatus() {
+    if (statusRaf) return;
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(cb, 16);
+    statusRaf = raf(() => { statusRaf = 0; refreshStatus(); });
   }
 
   function reHighlight() {
@@ -110,10 +117,13 @@ export function createSession(deps) {
   function onEdit() {
     const t = activeTab(); if (!t) return;
     t.text = view.taEl.value;
-    renderTabs();
-    refreshStatus();
+    /* 不重建整条标签栏：只更新当前标签的脏点；状态栏合并到一帧 */
+    view.updateTabState(active, t);
+    scheduleRefreshStatus();
     clearTimeout(hlTimer);
-    hlTimer = setTimeout(() => { reHighlight(); paintMarks(); }, 120);
+    const delay = view.taEl.value.length > 160000 ? 360 : 160;
+    view.setTyping?.(true);
+    hlTimer = setTimeout(() => { reHighlight(); paintMarks(); }, delay);
   }
 
   /* ---------------- 打开 / 重载 / 保存 ---------------- */
@@ -174,6 +184,31 @@ export function createSession(deps) {
     } catch (e) { modal.alert({ title: '保存失败', message: String(e?.message || e) }); }
   }
 
+  /** 保存全部脏标签；遇到外部改动冲突时跳过该文件并提示，不静默覆盖。 */
+  async function saveAll() {
+    let saved = 0, conflicts = 0, failed = 0;
+    for (const t of tabs) {
+      if (t.text === t.saved) continue;
+      try {
+        const st = await vfs.statAsync(t.path).catch(() => null);
+        if (st && t.modified && st.modified !== t.modified) {
+          const disk = await vfs.read(t.path).catch(() => null);
+          if (disk !== null && disk !== t.saved) { conflicts++; continue; }
+        }
+        await vfs.write(t.path, t.text);
+        t.saved = t.text; saved++;
+        t.modified = (await vfs.statAsync(t.path).catch(() => null))?.modified || Date.now();
+      } catch { failed++; }
+    }
+    renderTabs(); refreshStatus();
+    if (saved || conflicts || failed) notify.push({
+      title: conflicts || failed ? '保存全部完成（有跳过）' : '全部已保存',
+      body: `${saved} 个文件已保存${conflicts ? ` · ${conflicts} 个外部冲突` : ''}${failed ? ` · ${failed} 个失败` : ''}`,
+      icon: conflicts || failed ? 'alert' : 'check', source: '代码工作台',
+    });
+    return { saved, conflicts, failed };
+  }
+
   /* ---------------- 选择 / 关闭 ---------------- */
   function select(i) {
     if (i < 0 || i >= tabs.length) return;
@@ -194,6 +229,8 @@ export function createSession(deps) {
       const ok = await modal.confirm({ title: '未保存', message: `${basename(t.path)} 有未保存修改，放弃？`, danger: true });
       if (!ok) return;
     }
+    closedStack.push(t.path);
+    if (closedStack.length > 30) closedStack.shift();
     tabs.splice(i, 1);
     schedulePersist();
     if (tabs.length) select(Math.min(i, tabs.length - 1));
@@ -207,6 +244,18 @@ export function createSession(deps) {
   /** 关闭除指定标签外的全部（右键菜单用） */
   async function closeOthers(i) {
     for (let k = tabs.length - 1; k >= 0; k--) if (k !== i) await closeTab(k);
+  }
+
+  /** 重新打开最近关闭的标签（Ctrl+Shift+T） */
+  async function reopenClosed() {
+    while (closedStack.length) {
+      const path = closedStack.pop();
+      if (tabs.some(t => t.path === path)) continue;
+      const had = tabs.length;
+      await openFile(path);
+      if (tabs.length > had || tabs.some(t => t.path === path)) return path;
+    }
+    return null;
   }
 
   /* ---------------- 定位 ---------------- */
@@ -279,6 +328,7 @@ export function createSession(deps) {
 
   function destroy() {
     clearTimeout(hlTimer);
+    if (statusRaf) { try { (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : clearTimeout)(statusRaf); } catch { /* ignore */ } statusRaf = 0; }
     clearTimeout(persistTimer);
     watch.stop();
   }
@@ -288,8 +338,8 @@ export function createSession(deps) {
     get active() { return active; },
     tabAt, activeTab, findTab, addTab,
     openFile, select, closeTab, closeOthers,
-    reloadActive, saveActive, gotoLine, gotoLinePrompt,
+    reloadActive, saveActive, saveAll, reopenClosed, gotoLine, gotoLinePrompt,
     setDoc, spliceDoc, onEdit, resolveIncoming,
-    renderTabs, refreshStatus, schedulePersist, startWatch, restore, destroy,
+    renderTabs, refreshStatus, scheduleRefreshStatus, schedulePersist, startWatch, restore, destroy,
   };
 }

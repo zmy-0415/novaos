@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：日历 —— 月视图 + 事件管理（/system/calendar.json）+ 定时任务管理 */
 import { el } from '../../system/sdk/dom.js';
 import { vfs } from '../../system/sdk/fs.js';
@@ -21,6 +22,7 @@ const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 const EVENTS_PATH = '/system/calendar.json';
 
 export default {
+  ai,
   id: 'calendar',
   title: '日历',
   width: 760, height: 560,

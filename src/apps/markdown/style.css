@@ -1,12 +1,72 @@
-/* 应用样式：markdown —— 由 kernel/appstyle 随模块注入 */
-/* ---------------- Markdown 编辑器 ---------------- */
-.app-markdown { display: flex; flex-direction: column; }
-.md-bar { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-bottom: 1px solid var(--stroke); background: var(--bg-card); flex-wrap: wrap; }
+/* ============ Markdown 编辑器（src/apps/markdown） ============ */
+.app-markdown { display: flex; flex-direction: column; min-height: 0; }
+
+/* ---------------- 工具栏 ---------------- */
+.md-bar {
+  display: flex; align-items: center; gap: 5px; flex: none; flex-wrap: wrap;
+  padding: 7px 10px; border-bottom: 1px solid var(--stroke); background: var(--bg-card);
+}
 .md-tbtn { min-width: 30px; height: 28px; padding: 0 8px; font-size: 12.5px; }
-.md-split { flex: 1; display: flex; min-height: 0; }
+.md-iconbtn { display: inline-flex; align-items: center; justify-content: center; padding: 0 7px; }
+.md-outline-toggle.on {
+  background: var(--bg-card-hover); color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--stroke));
+}
+.md-views {
+  display: inline-flex; gap: 2px; padding: 2px;
+  background: var(--bg-input); border: 1px solid var(--stroke); border-radius: 8px;
+}
+.md-viewbtn {
+  height: 22px; padding: 0 8px; border: 0; border-radius: 5px;
+  background: transparent; color: var(--text-3); font: inherit; font-size: 11.5px; cursor: pointer;
+}
+.md-viewbtn:hover { color: var(--text); }
+.md-viewbtn.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+/* ---------------- 查找替换栏 ---------------- */
+.md-find {
+  display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap;
+  padding: 6px 10px; border-bottom: 1px solid var(--stroke); background: var(--bg-card);
+}
+.md-find-label { display: inline-flex; align-items: center; gap: 4px; color: var(--text-3); font-size: 11.5px; }
+.md-find-input { width: 142px; height: 28px; font-size: 12px; }
+.md-find-count { min-width: 42px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.md-find-sep { width: 1px; height: 18px; background: var(--stroke); margin: 0 2px; }
+.md-find-btn { height: 28px; padding: 0 8px; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ---------------- 文档主体 ---------------- */
+.md-body { flex: 1; min-height: 0; display: flex; }
+.md-outline {
+  width: 180px; flex: none; min-height: 0; display: flex; flex-direction: column;
+  border-right: 1px solid var(--stroke); background: var(--bg-card);
+}
+.md-outline-head {
+  display: flex; align-items: center; gap: 6px; flex: none;
+  padding: 8px 10px; border-bottom: 1px solid var(--stroke);
+  color: var(--text-3); font-size: 11.5px; letter-spacing: .3px;
+}
+.md-outline-count { font-size: 10.5px; color: var(--text-3); }
+.md-outline-list { flex: 1; min-height: 0; overflow: auto; padding: 5px 5px 10px; }
+.md-outline-empty { padding: 20px 10px; text-align: center; white-space: pre-line; line-height: 1.7; }
+.md-outline-item {
+  display: flex; align-items: baseline; gap: 5px; width: 100%; border: 0; background: none;
+  color: var(--text-2); font: inherit; font-size: 12px; line-height: 1.5; text-align: left;
+  padding: 4px 6px; border-radius: 6px; cursor: pointer;
+}
+.md-outline-item:hover { background: var(--bg-card-hover); color: var(--text); }
+.md-outline-lv { flex: none; color: var(--text-3); font-size: 9.5px; letter-spacing: .3px; }
+.md-outline-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-outline-item.lv-1 { color: var(--text); font-weight: 600; }
+.md-outline-item.lv-2 { padding-left: 11px; }
+.md-outline-item.lv-3 { padding-left: 18px; }
+.md-outline-item.lv-4 { padding-left: 25px; }
+.md-outline-item.lv-5 { padding-left: 32px; }
+.md-outline-item.lv-6 { padding-left: 39px; }
+
+.md-split { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .md-src {
   flex: 1; min-width: 0; resize: none; border: none; outline: none;
-  padding: 14px 16px; font-size: 13px; line-height: 1.6;
+  padding: 14px 16px; font-size: 13px; line-height: 1.65;
   background: var(--bg-window); color: var(--text);
   border-right: 1px solid var(--stroke); font-family: var(--font-mono);
 }
@@ -14,11 +74,17 @@
 .app-markdown.md-only-src .md-preview { display: none; }
 .app-markdown.md-only-prev .md-src { display: none; }
 .app-markdown.md-only-src .md-src { border-right: none; }
+
+/* ---------------- 状态栏 ---------------- */
 .md-status {
-  display: flex; align-items: center; gap: 10px; padding: 5px 12px;
-  border-top: 1px solid var(--stroke); font-size: 11.5px; color: var(--text-3);
+  display: flex; align-items: center; gap: 10px; flex: none; min-height: 24px;
+  padding: 4px 12px; border-top: 1px solid var(--stroke);
+  font-size: 11.5px; color: var(--text-3); background: var(--bg-card);
 }
-/* Markdown 预览排版 */
+.md-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-stat { flex: none; font-variant-numeric: tabular-nums; }
+
+/* ---------------- Markdown 预览排版 ---------------- */
 .md-preview h1, .md-preview h2 { border-bottom: 1px solid var(--stroke); padding-bottom: 6px; margin: 14px 0 10px; }
 .md-preview h1 { font-size: 22px; } .md-preview h2 { font-size: 18px; }
 .md-preview h3 { font-size: 17px; margin: 12px 0 8px; } .md-preview h4, .md-preview h5, .md-preview h6 { font-size: 14.5px; margin: 12px 0 6px; }
@@ -26,7 +92,7 @@
 .md-list { margin: 8px 0 8px 22px; }
 .md-list .md-list { margin: 4px 0 4px 18px; }
 .md-list li { margin: 3px 0; }
-.md-task { accent-color: var(--accent); margin-right: 4px; }
+.md-task { accent-color: var(--accent); margin-right: 4px; cursor: pointer; }
 .md-quote { margin: 10px 0; padding: 4px 14px; border-left: 4px solid var(--accent); color: var(--text-2); background: var(--bg-card); border-radius: 0 6px 6px 0; }
 .md-pre { background: var(--bg-input); border: 1px solid var(--stroke); border-radius: 8px; padding: 10px 12px; overflow: auto; font-size: 12px; line-height: 1.55; }
 .md-code { background: var(--bg-input); border-radius: 4px; padding: 1px 5px; font-size: 12px; font-family: var(--font-mono); }
@@ -37,4 +103,3 @@
 .md-a { color: var(--accent); }
 .md-img { max-width: 100%; border-radius: 6px; }
 .md-del { color: var(--text-3); }
-.md-status { display: flex; align-items: center; padding: 4px 12px; border-top: 1px solid var(--stroke); font-size: 11.5px; min-height: 22px; }

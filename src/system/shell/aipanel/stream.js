@@ -8,8 +8,10 @@ import { icon } from '../../sdk/icons.js';
 import { ai, contextBlock, toolSystemPrompt } from '../../services/ai.js';
 import { users } from '../../services/users.js';
 import { settings } from '../../services/settings.js';
+import { wm } from '../../services/wm.js';
 import { renderMarkdown } from './markdown.js';
 import { metaText } from './usage.js';
+import { desktopContextLine } from './window-tools.js';
 
 const MAX_HISTORY_MSGS = 6;           // 携带的历史条数（user+assistant 合计）
 
@@ -29,7 +31,7 @@ export const streamMethods = {
       this.msgsEl.append(el('div', { class: 'ai-empty' },
         el('div', { class: 'ai-empty-ic', html: icon('sparkle', 34) }),
         el('div', { class: 'ai-empty-tt', text: 'NovaOS 助手' }),
-        el('div', { class: 'hint', text: '系统级 AI · 密钥归你 · 对话存本地' }),
+        el('div', { class: 'hint', text: '写文件 · 跑命令 · 管窗口 · 操作应用界面 · 对话存本地' }),
       ));
       return;
     }
@@ -69,7 +71,8 @@ export const streamMethods = {
       hostScope: settings.get('ai.agent.hostScope', false),
       project: s?.project || '',
     });
-    const system = { role: 'system', content: `你是 NovaOS 内置助手。用与用户相同的语言回答，输出 Markdown；代码放在代码块中。\n${tools}` };
+    const desk = desktopContextLine(wm);
+    const system = { role: 'system', content: `你是 NovaOS 内置助手。用与用户相同的语言回答，输出 Markdown；代码放在代码块中。\n${tools}${desk ? '\n' + desk : ''}` };
     const out = [];
     /* 历史规整：去空内容、合并连续同角色消息、保证首条是 user。Anthropic 对这三点都有硬性校验，
        而截断窗口、上一次请求失败（缺 assistant 消息）都会产生违反它的序列 */

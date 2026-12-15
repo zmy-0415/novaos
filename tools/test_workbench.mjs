@@ -61,6 +61,29 @@ check('fuzzyFilter：跨段子序列（ud → uuid.js 低分兜底）', fuzzyFil
 check('fuzzyFilter：全路径兜底命中', fuzzyFilter('projreadme', files, r => r.path).some(r => r.path.endsWith('README.md')));
 check('fuzzyFilter：空查询返回空', fuzzyFilter('', files, r => r.path).length === 0);
 
+/* ---- 3.5 项目文件索引（Ctrl+P / 资源管理器筛选共用） ---- */
+{
+  const P = await import('../src/apps/workbench/lib/project.js');
+  check('isIgnoredDir：忽略依赖/构建/隐藏目录', P.isIgnoredDir('node_modules') && P.isIgnoredDir('.git') && P.isIgnoredDir('dist') && !P.isIgnoredDir('src'));
+  const tree = {
+    '/': [{ name: 'src', type: 'dir' }, { name: 'node_modules', type: 'dir' }, { name: '.git', type: 'dir' }, { name: 'README.md', type: 'file', size: 12 }],
+    '/src': [{ name: 'main.js', type: 'file', size: 5 }, { name: 'lib', type: 'dir' }, { name: 'Doc.MD', type: 'file', size: 4 }],
+    '/src/lib': [{ name: 'util.js', type: 'file', size: 2 }],
+    '/node_modules': [{ name: 'pkg.js', type: 'file' }],
+  };
+  const idx = await P.buildFileIndex('/', async p => tree[p] || []);
+  check('文件索引：递归收集并忽略 node_modules/.git', idx.files.map(f => f.rel).join(',') === 'README.md,src/Doc.MD,src/lib/util.js,src/main.js');
+  check('文件索引：路径/大小/排序', idx.files.find(f => f.rel === 'src/lib/util.js').path === '/src/lib/util.js' && idx.files.find(f => f.rel === 'README.md').size === 12);
+  const cut = await P.buildFileIndex('/', async p => tree[p] || [], { maxFiles: 1 });
+  check('文件索引：maxFiles 截断标记', cut.files.length === 1 && cut.truncated === true);
+  let rootNow = '/';
+  const live = P.createProjectIndex({ getRoot: () => rootNow, lister: async p => tree[p] || [] });
+  check('createProjectIndex：首次构建缓存', (await live.ensure()).files.length === 4 && live.loaded);
+  rootNow = '/src';
+  const changed = await live.ensure();
+  check('createProjectIndex：项目根变化自动重建', changed.root === '/src' && changed.files.some(f => f.rel === 'lib/util.js') && !changed.files.some(f => f.rel === 'src/main.js'));
+}
+
 /* ---- 4. 符号抽取（@ 跳符号的纯函数层） ---- */
 const { extractSymbols, SYMBOL_MARK } = await import('../src/system/services/symbols.js');
 const jsSrc = [
@@ -179,6 +202,26 @@ check('行首定位：lineStartAt 正确', E.lineStartAt('ab\ncd', 4) === 3 && E
 /* 应用清单已从系统层移到软件层（apps/catalog.js）——系统层不再反向依赖应用 */
 const src = await import('node:fs').then(m => m.readFileSync(new URL('../src/apps/catalog.js', import.meta.url), 'utf8'));
 check('catalog.js 已注册 workbench（懒加载器）', src.includes("id: 'workbench'") && src.includes('./workbench/app.js'));
+const wbFs = await import('node:fs');
+const wbApp = wbFs.readFileSync(new URL('../src/apps/workbench/app.js', import.meta.url), 'utf8');
+check('workbench app.js ≤ 500 行', wbApp.split('\n').length <= 500, `${wbApp.split('\n').length} 行`);
+check('工作台：项目索引 + 新快速打开 + 自定义分栏入口', wbApp.includes('createProjectIndex') && wbApp.includes('createQuickOpen') && wbApp.includes('wb-splitter'));
+check('工作台：保存全部 / 重新打开标签 / 终端折叠命令', wbApp.includes('session.saveAll()') && wbApp.includes('session.reopenClosed()') && wbApp.includes('tasks.togglePanel()'));
+const wbTree = wbFs.readFileSync(new URL('../src/apps/workbench/lib/tree.js', import.meta.url), 'utf8');
+check('资源管理器：头部操作 + 项目文件筛选', wbTree.includes('wb-filter-in') && wbTree.includes('createAtRoot') && wbTree.includes('wb-side-actions'));
+const wbTasks = wbFs.readFileSync(new URL('../src/apps/workbench/lib/tasks.js', import.meta.url), 'utf8');
+check('终端面板：脚本按锁文件选包管理器、v2 长任务 timeoutMs=0', wbTasks.includes('pnpm-lock.yaml') && wbTasks.includes('Number(info.version) >= 2 ? 0 : 600000') && wbTasks.includes('wb-term-state'));
+const wbQuick = wbFs.readFileSync(new URL('../src/apps/workbench/lib/quickopen.js', import.meta.url), 'utf8');
+check('Ctrl+P：文件索引 + 方向键选择 + @ 符号', wbQuick.includes('await index.ensure()') && wbQuick.includes('ArrowDown') && wbQuick.includes("raw.startsWith('@')"));
+
+/* 输入性能回归：输入期间直接显示 textarea 文本，overlay 同步延到下一帧 */
+{
+  const fs2 = await import('node:fs');
+  const wbSession = fs2.readFileSync(new URL('../src/apps/workbench/lib/session.js', import.meta.url), 'utf8');
+  const wbView = fs2.readFileSync(new URL('../src/apps/workbench/lib/view.js', import.meta.url), 'utf8');
+  check('perf: workbench typing plain-text mode + status scheduler', wbSession.includes('view.setTyping') && wbSession.includes('scheduleRefreshStatus'));
+  check('perf: workbench overlay scroll scheduled and caret line O(n) without split', wbView.includes('scheduleOverlayScroll') && wbView.includes('caretPos(taEl.value, taEl.selectionStart).line - 1'));
+}
 
 console.log(fail === 0 ? '\nWORKBENCH 测试全部通过' : `\n${fail} 项失败`);
 process.exit(fail === 0 ? 0 : 1);

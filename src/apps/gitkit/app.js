@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：Git 工作台 —— 在真实仓库上跑 git（经宿主桥接）+ npm 脚本流式执行
  *
  * 五个页签：变更 / 差异 / 日志 / 分支 / 任务。
@@ -23,13 +24,12 @@ import {
 } from './lib/ops.js';
 import { createChangesView, createDiffView, createLogView, createBranchView } from './lib/views.js';
 import { createTasksView } from './lib/taskpane.js';
-
 useStyle(import.meta.url);
-
 const TABS = ['变更', '差异', '日志', '分支', '任务'];
 const POLL_MS = 150;
 
 export default {
+  ai,
   id: 'gitkit', title: 'Git 工作台', width: 1060, height: 700,
 
   setup(ctx) {

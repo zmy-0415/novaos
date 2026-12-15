@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：关于 NovaOS —— 英雄区 / 系统统计 / 规格表 */
 import { el } from '../../system/sdk/dom.js';
 import { env, fmtBytes, fmtDuration } from '../../system/sdk/env.js';
@@ -18,6 +19,7 @@ import { users } from '../../system/sdk/users.js';
 useStyle(import.meta.url);
 
 export default {
+  ai,
   id: 'about',
   title: '关于 NovaOS',
   width: 560, height: 600,

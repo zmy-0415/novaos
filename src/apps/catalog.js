@@ -39,6 +39,9 @@ export const BUILTIN = [
   { id: 'storage', title: '存储检查器', load: () => import('./storage/app.js') },
   { id: 'perfmon', title: '性能监视器', load: () => import('./perfmon/app.js') },
   { id: 'ipcmon', title: '事件监视器', load: () => import('./ipcmon/app.js') },
+  { id: 'database', title: '数据库工作台', load: () => import('./database/app.js') },
+  { id: 'ssh', title: 'SSH 工作台', load: () => import('./ssh/app.js') },
+  { id: 'javarun', title: 'Java 运行台', load: () => import('./javarun/app.js') },
 ];
 
 /** 按 id 取清单项（注册表初始化用） */

@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：计算器 —— 递归下降解析（安全无 eval）+ 历史 + 键盘 */
 import { el } from '../../system/sdk/dom.js';
 import { useStyle } from '../../system/sdk/style.js';
@@ -51,6 +52,7 @@ export function evalExpr(src) {
 }
 
 export default {
+  ai,
   id: 'calculator',
   title: '计算器',
   width: 330, height: 540,

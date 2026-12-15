@@ -1,0 +1,148 @@
+/* Java 运行台：只使用 theme.css 变量，类名 jr- 前缀。 */
+.app-javarun { background: var(--bg-window-solid); }
+.app-javarun .jr-root {
+  position: relative;
+  height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  color: var(--text); font-size: 13px;
+}
+.app-javarun .jr-top {
+  flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 14px; border-bottom: 1px solid var(--stroke); background: var(--bg-card);
+}
+.app-javarun .jr-brand { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; margin-right: 4px; white-space: nowrap; }
+.app-javarun .jr-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 65%, transparent); }
+.app-javarun .jr-input, .app-javarun .jr-select {
+  height: 30px; border: 1px solid var(--stroke); border-radius: 7px;
+  background: var(--bg-input); color: var(--text); font: inherit; padding: 0 8px; outline: none;
+}
+.app-javarun .jr-input:focus, .app-javarun .jr-select:focus { border-color: var(--accent); }
+.app-javarun .jr-path { flex: 1 1 260px; min-width: 150px; }
+.app-javarun .jr-recent { flex: 0 1 260px; min-width: 140px; max-width: 330px; }
+.app-javarun .jr-btn {
+  flex: none; height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--stroke-strong);
+  background: var(--bg-card); color: var(--text); font: inherit; cursor: pointer; white-space: nowrap;
+}
+.app-javarun .jr-btn:hover:not(:disabled) { background: var(--bg-card-hover); border-color: var(--accent-line); }
+.app-javarun .jr-btn:disabled { opacity: .42; cursor: default; }
+.app-javarun .jr-btn.jr-primary { background: var(--accent); color: var(--on-accent, #04131c); border-color: transparent; font-weight: 700; }
+.app-javarun .jr-btn.jr-primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
+.app-javarun .jr-btn.jr-danger { color: var(--danger); }
+.app-javarun .jr-btn.jr-ghost { background: transparent; }
+.app-javarun .jr-host-badge { font-size: 11.5px; color: var(--text-3); margin-left: auto; white-space: nowrap; }
+.app-javarun .jr-host-badge.ok { color: var(--ok); }
+.app-javarun .jr-host-badge.bad { color: var(--warn); }
+.app-javarun .jr-body { flex: 1; min-height: 0; display: flex; }
+.app-javarun .jr-side {
+  width: 310px; flex: none; overflow: auto; padding: 12px;
+  border-right: 1px solid var(--stroke); display: flex; flex-direction: column; gap: 10px;
+}
+.app-javarun .jr-card {
+  display: flex; flex-direction: column; gap: 8px; flex: none;
+  border: 1px solid var(--stroke); border-radius: 11px; background: var(--bg-card); padding: 10px 11px;
+}
+.app-javarun .jr-card h3 { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; color: var(--text-3); }
+.app-javarun .jr-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.app-javarun .jr-btn.jr-small { height: 23px; padding: 0 8px; font-size: 11px; border-radius: 6px; }
+.app-javarun .jr-btn.jr-danger-text { color: var(--danger); }
+.app-javarun .jr-field { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--text-3); }
+.app-javarun .jr-field .jr-select { width: 100%; font-size: 12px; height: 28px; }
+.app-javarun .jr-env-info { display: flex; flex-direction: column; gap: 2px; }
+.app-javarun .jr-env-main { font-size: 12.5px; font-weight: 650; }
+.app-javarun .jr-env-path { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
+.app-javarun .jr-hint { font-size: 11.5px; line-height: 1.5; color: var(--text-3); }
+.app-javarun .jr-proj-name { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.app-javarun .jr-proj-path { font-size: 11.5px; color: var(--text-3); overflow-wrap: anywhere; user-select: text; }
+.app-javarun .jr-badge {
+  display: inline-flex; align-items: center; align-self: flex-start; flex: none;
+  height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 650;
+  color: var(--accent); background: var(--accent-soft); white-space: nowrap;
+}
+.app-javarun .jr-badge-soft { color: var(--text-2); background: var(--bg-input); }
+.app-javarun .jr-badge.jr-kind-maven { color: #f0a46b; background: color-mix(in srgb, #f0a46b 15%, transparent); }
+.app-javarun .jr-badge.jr-kind-gradle { color: #7ed9bd; background: color-mix(in srgb, #7ed9bd 14%, transparent); }
+.app-javarun .jr-badge.jr-kind-application { color: #8ec8ff; background: color-mix(in srgb, #8ec8ff 14%, transparent); }
+.app-javarun .jr-badge.jr-kind-springboot { color: #a8dd83; background: color-mix(in srgb, #a8dd83 14%, transparent); }
+.app-javarun .jr-badge.jr-kind-npm { color: #e6d16c; background: color-mix(in srgb, #e6d16c 14%, transparent); }
+.app-javarun .jr-cfg-card { flex: 1 1 auto; min-height: 120px; overflow: auto; }
+.app-javarun .jr-cfg {
+  display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left;
+  padding: 7px 8px; border-radius: 8px; border: 1px solid transparent; background: transparent;
+  color: var(--text); font: inherit; cursor: pointer;
+}
+.app-javarun .jr-cfg:hover { background: var(--bg-card-hover); }
+.app-javarun .jr-cfg.active { border-color: var(--accent-line); background: var(--accent-soft); }
+.app-javarun .jr-cfg-top { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.app-javarun .jr-cfg-name { font-size: 12.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-javarun .jr-cfg-desc { font-size: 11px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+.app-javarun .jr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.app-javarun .jr-main-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 14px 0; flex-wrap: wrap; }
+.app-javarun .jr-sel-name { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 48%; }
+.app-javarun .jr-spacer { flex: 1; }
+.app-javarun .jr-cmd {
+  flex: none; margin: 10px 14px 0; padding: 8px 10px; border-radius: 8px;
+  background: var(--bg-code); color: var(--text-2); font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 84px; overflow: auto; user-select: text;
+}
+.app-javarun .jr-cmd.jr-cmd-error { color: var(--warn); }
+.app-javarun .jr-console {
+  flex: 1; min-height: 0; margin: 10px 14px 0; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--stroke); background: var(--bg-code); overflow: auto;
+  font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; line-height: 1.55;
+  color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}
+.app-javarun .jr-stdout { color: var(--text-2); }
+.app-javarun .jr-stderr { color: var(--warn); }
+.app-javarun .jr-loghead { color: var(--accent); margin-top: 7px; }
+.app-javarun .jr-loghead:first-child { margin-top: 0; }
+.app-javarun .jr-cmdlog { color: var(--text-3); }
+.app-javarun .jr-logdim { color: var(--text-3); }
+.app-javarun .jr-logerror { color: var(--danger); }
+.app-javarun .jr-status { flex: none; padding: 9px 14px 10px; font-size: 11.5px; color: var(--text-3); min-height: 31px; }
+.app-javarun .jr-status.busy { color: var(--accent); }
+.app-javarun .jr-status.ok { color: var(--ok); }
+.app-javarun .jr-status.warn { color: var(--warn); }
+.app-javarun .jr-status.error { color: var(--danger); }
+
+/* 自定义工具链弹层 */
+.app-javarun .jr-hidden { display: none !important; }
+.app-javarun .jr-modal {
+  position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+  padding: 18px; background: rgba(0, 0, 0, .42);
+}
+.app-javarun .jr-modal-card {
+  width: min(660px, 96%); max-height: 92%; overflow: auto;
+  display: flex; flex-direction: column; gap: 9px;
+  padding: 15px 16px; border: 1px solid var(--stroke-strong); border-radius: 14px;
+  background: var(--bg-window-solid); box-shadow: 0 18px 60px rgba(0, 0, 0, .36); color: var(--text);
+}
+.app-javarun .jr-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.app-javarun .jr-modal-title { font-size: 16px; font-weight: 750; }
+.app-javarun .jr-modal-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.app-javarun .jr-modal-row .jr-input { flex: 1 1 280px; min-width: 120px; }
+.app-javarun .jr-smallsel { flex: none; width: 100px; height: 30px; }
+.app-javarun .jr-form-title, .app-javarun .jr-custom-title {
+  margin-top: 6px; font-size: 11.5px; font-weight: 700; color: var(--text-2);
+}
+.app-javarun .jr-custom-body { display: flex; flex-direction: column; gap: 5px; }
+.app-javarun .jr-custom-row {
+  display: flex; align-items: center; gap: 7px; min-width: 0;
+  padding: 6px 8px; border: 1px solid var(--stroke); border-radius: 8px; background: var(--bg-card);
+}
+.app-javarun .jr-custom-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; user-select: text; }
+.app-javarun .jr-custom-log {
+  margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--stroke);
+  background: var(--bg-code); color: var(--text-3); white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: Consolas, "Cascadia Mono", monospace; font-size: 11px; line-height: 1.5;
+  max-height: 130px; overflow: auto; user-select: text;
+}
+.app-javarun .jr-custom-msg { min-height: 17px; font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; }
+.app-javarun .jr-custom-msg.ok { color: var(--ok); }
+.app-javarun .jr-custom-msg.error { color: var(--danger); }
+.app-javarun .jr-modal-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 2px; }
+.app-javarun .jr-custom-hint { flex: 1 1 340px; }
+
+@media (max-width: 800px) {
+  .app-javarun .jr-side { width: 245px; }
+  .app-javarun .jr-sel-name { max-width: 35%; }
+}

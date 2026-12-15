@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：番茄钟 —— 专注/短休息/长休息循环 + 完成通知 + 今日统计
  * 配置与进度经 settings 持久化；完成时走系统通知中心，不使用原生 alert
  */
@@ -23,6 +24,7 @@ const dayKey = () => new Date().toISOString().slice(0, 10);
 const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 export default {
+  ai,
   id: 'pomodoro',
   title: '番茄钟',
   width: 340, height: 430,

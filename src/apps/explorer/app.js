@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：文件资源管理器 */
 import { el } from '../../system/sdk/dom.js';
 import { fmtBytes, fmtTime } from '../../system/sdk/env.js';
@@ -38,6 +39,7 @@ function launch(id, args) {
 const THUMB_MAX_BYTES = 6 * 1024 * 1024;
 
 export default {
+  ai,
   id: 'explorer',
   title: '文件资源管理器',
   width: 900, height: 560,
@@ -55,9 +57,15 @@ export default {
 
     /* ---------------- DOM 骨架 ---------------- */
     const crumbsEl = el('div', { class: 'ex-crumbs' });
+    let searchRaf = 0;
     const searchInput = el('input', {
       class: 'input ex-search', placeholder: '搜索当前文件夹',
-      oninput: e => { query = e.target.value.trim().toLowerCase(); renderFiles(); },
+      oninput: e => {
+        query = e.target.value.trim().toLowerCase();
+        if (searchRaf) return;
+        const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(cb, 16);
+        searchRaf = raf(() => { searchRaf = 0; renderFiles(); });
+      },
     });
     const filesEl = el('div', {
       class: 'ex-files', tabindex: '0',

@@ -146,7 +146,7 @@ export function listHtml(items) {
       j++;
     }
     const tm = /^\[( |x|X)\]\s+(.*)$/.exec(it.text);
-    const box = tm ? `<input type="checkbox" class="md-task"${/x/i.test(tm[1]) ? ' checked' : ''} disabled> ` : '';
+    const box = tm ? `<input type="checkbox" class="md-task"${/x/i.test(tm[1]) ? ' checked' : ''}> ` : '';
     out.push(`<li>${box}${inline(tm ? tm[2] : it.text)}${kids.length ? listHtml(kids) : ''}</li>`);
     k = j;
   }

@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：任务管理器 —— 系统概况 / 可排序进程表 / 结束任务 */
 import { el } from '../../system/sdk/dom.js';
 import { env, fmtDuration, fmtBytes } from '../../system/sdk/env.js';
@@ -27,6 +28,7 @@ const COLS = [
 const STATE_LABEL = { running: '运行中', starting: '启动中', crashed: '已崩溃', stopped: '已停止' };
 
 export default {
+  ai,
   id: 'taskmgr',
   title: '任务管理器',
   width: 720, height: 520,

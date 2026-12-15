@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：日志检视器 —— 跟随式日志 + Hex 字节检视 + 表格化浏览 三合一
  *
  * 与终端 head/tail/grep 的差别：这里是**持续观察**（轮询增量 + 半行缓冲 + 轮转检测）与
@@ -29,6 +30,7 @@ import { TABLE_PAGE, FONT_MIN, FONT_MAX, SK } from './lib/consts.js';
 useStyle(import.meta.url);
 
 export default {
+  ai,
   id: 'logview',
   title: '日志检视器',
   width: 1080, height: 700,

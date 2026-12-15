@@ -364,6 +364,58 @@ try {
   /* Nova 浏览器把内网站点走 /proxy 框架显示，且 iframe 带 allow-same-origin：
      若代理与系统同源，被框架的页面就能直读我们的 IndexedDB。修复方式是把代理放到兄弟
      origin（localhost ↔ 127.0.0.1）。这里验证隔离前提成立。 */
+  /* AI 系统操作：窗口 / 虚拟桌面 / 通用界面 snapshot + ref 点击（真实计算器 7+5=12） */
+  const aiOps = await page.evaluate(`
+    const { toolMethods } = await import('/src/system/shell/aipanel/tools.js');
+    const { wm } = await import('/src/system/services/wm.js');
+    const open = await toolMethods.execTool.call(toolMethods, { action: 'open_app', app: 'calculator' });
+    const wid = wm.windowsOf('calculator')[0]?.id;
+    const snap = await toolMethods.execTool.call(toolMethods, { action: 'ui', op: 'snapshot', window: wid });
+    const find = (s, label) => { for (const line of s.split('\\n')) { const m = line.match(/^(e\\d+) <button> "(.*?)"/); if (m && m[2] === label) return m[1]; } return null; };
+    let ok = open.ok && snap.ok;
+    let s = snap.summary;
+    for (const label of ['7', '+', '5', '=']) {
+      const ref = find(s, label);
+      const r = ref ? await toolMethods.execTool.call(toolMethods, { action: 'ui', op: 'click', window: wid, ref }) : { ok: false, summary: 'missing ' + label };
+      if (!r.ok) { ok = false; break; }
+      s = (await toolMethods.execTool.call(toolMethods, { action: 'ui', op: 'snapshot', window: wid })).summary;
+    }
+    const win = wm.windows.get(wid);
+    const state = win ? win.state : '';
+    const mv = await toolMethods.execTool.call(toolMethods, { action: 'window', op: 'to_workspace', window: wid, workspace: 2 });
+    const back = await toolMethods.execTool.call(toolMethods, { action: 'window', op: 'focus', window: wid });
+    const ws = wm.current;
+    const listed = await toolMethods.execTool.call(toolMethods, { action: 'list_windows' });
+    wm.setWorkspace(0);
+    return { ok, display: s.includes('12'), state, mv: mv.ok, back: back.ok, ws, listed: listed.ok, wid };
+  `);
+  check('AI 操作：窗口/桌面工具 + snapshot 后点击计算器 7+5=12',
+    aiOps.ok && aiOps.display && aiOps.mv && aiOps.back && aiOps.listed && aiOps.ws === 1, JSON.stringify(aiOps));
+  await page.evaluate(`
+    const { processMgr } = await import('/src/kernel/process.js');
+    for (const p of [...processMgr.procs.values()]) processMgr.kill(p.pid);
+    await new Promise(r => setTimeout(r, 300));
+    return true;
+  `);
+
+  /* AI 应用方法：list_app_functions + app_call（应用自己声明的语义方法，不再逐控件点击） */
+  const appFn = await page.evaluate(`
+    const { toolMethods } = await import('/src/system/shell/aipanel/tools.js');
+    const list = await toolMethods.execTool.call(toolMethods, { action: 'list_app_functions' });
+    const detail = await toolMethods.execTool.call(toolMethods, { action: 'list_app_functions', app: 'calculator' });
+    const c1 = await toolMethods.execTool.call(toolMethods, { action: 'app_call', app: 'calculator', method: 'clear' });
+    const c2 = await toolMethods.execTool.call(toolMethods, { action: 'app_call', app: 'calculator', method: 'set_expression', args: { expression: '(12+3)*4' } });
+    return { listOk: list.ok, listed: list.summary.includes('calculator — 计算器：press(key)') && list.summary.includes('app_call {"app"'), declared: /个应用声明/.test(list.summary), detailOk: detail.ok && detail.summary.includes('press(key)') && detail.summary.includes('参数 key'), c1: c1.ok, c2: c2.ok, sixty: c2.summary.includes('60') };
+  `);
+  check('AI 应用方法：list_app_functions 目录 + app_call 计算器表达式得到 60',
+    appFn.listOk && appFn.listed && appFn.declared && appFn.detailOk && appFn.c1 && appFn.c2 && appFn.sixty, JSON.stringify(appFn));
+  await page.evaluate(`
+    const { processMgr } = await import('/src/kernel/process.js');
+    for (const p of [...processMgr.procs.values()]) processMgr.kill(p.pid);
+    await new Promise(r => setTimeout(r, 300));
+    return true;
+  `);
+
   const frameOrigin = await page.evaluate(`
     const sib = location.origin.includes('127.0.0.1')
       ? location.origin.replace('127.0.0.1', 'localhost')

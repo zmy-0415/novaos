@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：事件监视器 —— 实时观察内核 IPC 事件流 + 频道订阅快照
  *
  * 用内核总线的只读旁路 ipc.tap()，不改变系统订阅者；关窗时在 destroy 里退订。
@@ -52,6 +53,7 @@ function summary(data) {
 }
 
 export default {
+  ai,
   id: 'ipcmon',
   title: '事件监视器',
   width: 920, height: 580,

@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：批量查找替换 —— 跨文件查找替换（试运行/diff 预览/历史回滚）+ TODO 扫描 + 代码统计
  * 纯逻辑在 lib/（node 可测）：engine/diff/stats 算法、report 结果口径与文案、panes 页签渲染、diffview 命中明细。
  * 本文件只做 setup：状态、布局装配、扫描编排（分批异步 + 进度 + 取消）与引擎调用。
@@ -36,6 +37,7 @@ const PATTERN_KEY = 'codeops.pattern';
 const EXCLUDE_DEFAULT = 'node_modules/**,.git/**,dist/**,build/**,*.min.js,*.min.css';
 
 export default {
+  ai,
   id: 'codeops',
   title: '批量查找替换',
   width: 1000, height: 660,

@@ -17,6 +17,9 @@
 #                       poll 取增量输出（{ done, code, timedOut, out, err }），cancel 杀进程树，
 #                       list 列出当前任务表（{ jobs: [{ jobId, cmdline, cwd, ageSec, done }] }）
 #     POST /host/ports { }          → 本机 TCP LISTEN 端口（{ ports: [{ port, address, pid, proc }] }）
+#     POST /host/toolchains { }     → JDK / Node / Maven / Gradle / IDEA 扫描与最近 IDEA 项目
+#     POST /host/idea-runs { path } → 读取项目 .idea/workspace.xml 与 runConfigurations/*.xml
+#     POST /host/db { engine, ... } → 通过 Node(sqlite) / JDBC 执行数据库操作
 # ============================================================
 
 $NovaHostMaxRead = 64MB      # 单个文件读取上限
@@ -198,10 +201,15 @@ function Invoke-NovaHostExec($stream, $req) {
         }
         if (Test-Path -LiteralPath $c -PathType Container) { $cwd = (Resolve-Path -LiteralPath $c).Path }
     }
+    # timeoutMs=0 表示不设超时（长期运行的 dev server / 端口转发），需由客户端取消
     $timeout = 120000
-    if ($req.timeoutMs) { [void][int]::TryParse([string]$req.timeoutMs, [ref]$timeout) }
-    if ($timeout -lt 1000) { $timeout = 1000 }
-    if ($timeout -gt 600000) { $timeout = 600000 }
+    if ($null -ne $req.timeoutMs -and "$($req.timeoutMs)" -ne '') {
+        $parsedTimeout = 0
+        if ([int]::TryParse([string]$req.timeoutMs, [ref]$parsedTimeout)) { $timeout = $parsedTimeout }
+    }
+    if ($timeout -le 0) { $timeout = 0 }
+    elseif ($timeout -lt 1000) { $timeout = 1000 }
+    elseif ($timeout -gt 600000) { $timeout = 600000 }
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     if ($env:OS -eq 'Windows_NT') { $psi.FileName = 'cmd.exe'; $psi.Arguments = '/d /c ' + $cmdline }
@@ -413,7 +421,7 @@ function Invoke-NovaHostJobPoll($stream, $req) {
             if ($null -eq $job.code) { $job.code = -1 }
             # 进程已退出，但异步泵可能还压着最后一段输出：等它落盘再读
             try { [void]$job.outTask.Wait(3000); [void]$job.errTask.Wait(3000) } catch { }
-        } elseif (((Get-Date) - $job.started).TotalMilliseconds -gt $job.timeoutMs) {
+        } elseif ($job.timeoutMs -gt 0 -and (((Get-Date) - $job.started).TotalMilliseconds -gt $job.timeoutMs)) {
             $job.done = $true; $job.timedOut = $true
             Stop-NovaJobProcess $job
             try { [void]$job.outTask.Wait(2000); [void]$job.errTask.Wait(2000) } catch { }
@@ -516,6 +524,69 @@ function Invoke-NovaHostPorts($stream) {
     }
 }
 
+# ---- Node 辅助进程（工具链扫描 / IDEA / 数据库） ----
+function Find-NovaHostAgent {
+    $candidates = @()
+    if ($Root) { $candidates += (Join-Path $Root 'tools\host-agent.mjs') }
+    if ($PSScriptRoot) {
+        $candidates += (Join-Path $PSScriptRoot 'host-agent.mjs')
+        $candidates += (Join-Path $PSScriptRoot 'tools\host-agent.mjs')
+    }
+    foreach ($p in $candidates) { if ($p -and (Test-Path -LiteralPath $p)) { return $p } }
+    return $null
+}
+
+function Invoke-NovaHostAgent($stream, [string]$Action, $Payload, [int]$TimeoutMs = 120000) {
+    $agent = Find-NovaHostAgent
+    if (-not $agent) {
+        Send-NovaJson $stream 500 'Internal Server Error' @{ ok = $false; error = '缺少 tools/host-agent.mjs' }; return
+    }
+    $nodeCmd = Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $nodeCmd) {
+        Send-NovaJson $stream 500 'Internal Server Error' @{ ok = $false; error = '未找到 Node.js（宿主桥接的新工具需要 Node）' }; return
+    }
+    if ($TimeoutMs -lt 1000) { $TimeoutMs = 1000 }
+    if ($TimeoutMs -gt 600000) { $TimeoutMs = 600000 }
+    $base64 = if ($Payload) { $Payload | ConvertTo-Json -Depth 12 -Compress } else { '{}' }
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $nodeCmd.Path
+    $psi.Arguments = '"' + $agent + '" ' + $Action
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $outMs = New-Object System.IO.MemoryStream
+    $errMs = New-Object System.IO.MemoryStream
+    try {
+        $proc = New-Object System.Diagnostics.Process
+        $proc.StartInfo = $psi
+        [void]$proc.Start()
+        $bytes = [Text.Encoding]::UTF8.GetBytes($base64)
+        $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+        $proc.StandardInput.BaseStream.Flush()
+        $proc.StandardInput.Close()
+        $outTask = $proc.StandardOutput.BaseStream.CopyToAsync($outMs)
+        $errTask = $proc.StandardError.BaseStream.CopyToAsync($errMs)
+        if (-not $proc.WaitForExit($TimeoutMs)) {
+            if ($env:OS -eq 'Windows_NT') { try { & taskkill /T /F /PID $proc.Id 2>$null | Out-Null } catch { } }
+            try { $proc.Kill() } catch { }
+            Send-NovaJson $stream 504 'Gateway Timeout' @{ ok = $false; error = "宿主工具执行超时（$($Action)）" }; return
+        }
+        try { $outTask.Wait(5000) | Out-Null } catch { }
+        try { $errTask.Wait(5000) | Out-Null } catch { }
+    } catch {
+        Send-NovaJson $stream 500 'Internal Server Error' @{ ok = $false; error = "无法执行宿主工具: $($_.Exception.Message)" }; return
+    }
+    $text = [Text.Encoding]::UTF8.GetString($outMs.ToArray()).Trim()
+    $errText = [Text.Encoding]::UTF8.GetString($errMs.ToArray()).Trim()
+    try { $result = $text | ConvertFrom-Json } catch {
+        $hint = if ($errText) { $errText.Substring(0, [Math]::Min(400, $errText.Length)) } else { $text.Substring(0, [Math]::Min(400, $text.Length)) }
+        Send-NovaJson $stream 500 'Internal Server Error' @{ ok = $false; error = "宿主工具返回的不是合法 JSON: $hint" }; return
+    }
+    Send-NovaJson $stream 200 'OK' $result
+}
+
 function Invoke-NovaHost($stream, [string]$Method, [string]$Target, $reqHeaders, [byte[]]$Body, [int]$Port) {
     if (-not (Test-NovaHostAuth $reqHeaders $Port)) {
         Send-NovaJson $stream 403 'Forbidden' @{ ok = $false; error = '宿主桥接请求未通过校验（缺 X-Nova-Host 头 / Origin 不匹配 / 令牌错误）' }
@@ -527,7 +598,7 @@ function Invoke-NovaHost($stream, [string]$Method, [string]$Target, $reqHeaders,
     if ($path -eq '/host/ping') {
         $userHome = if ($env:USERPROFILE) { $env:USERPROFILE } else { $env:HOME }
         Send-NovaJson $stream 200 'OK' @{
-            ok = $true; version = 1
+            ok = $true; version = 2; features = @('toolchains', 'idea-runs', 'db')
             platform = $(if ($env:OS -eq 'Windows_NT') { 'win32' } else { 'posix' })
             home = $userHome
         }
@@ -549,5 +620,21 @@ function Invoke-NovaHost($stream, [string]$Method, [string]$Target, $reqHeaders,
     if ($path -eq '/host/exec') { Invoke-NovaHostExec $stream $req; return }
     if ($path -eq '/host/job') { Invoke-NovaHostJob $stream $req; return }
     if ($path -eq '/host/ports') { Invoke-NovaHostPorts $stream; return }
+    if ($path -eq '/host/toolchains') { Invoke-NovaHostAgent $stream 'toolchains' @{} 60000; return }
+    if ($path -eq '/host/idea-runs') {
+        if ($req.path -and -not (Test-NovaPathAllowed ([string]$req.path))) {
+            Send-NovaJson $stream 403 'Forbidden' @{ ok = $false; error = "项目路径越出允许根目录（NOVA_HOST_ROOTS）: $($req.path)" }; return
+        }
+        Invoke-NovaHostAgent $stream 'idea-runs' @{ path = [string]$req.path } 60000; return
+    }
+    if ($path -eq '/host/db') {
+        foreach ($f in @('file', 'driverJar')) {
+            $val = $req.$f
+            if ($val -and -not (Test-NovaPathAllowed ([string]$val))) {
+                Send-NovaJson $stream 403 'Forbidden' @{ ok = $false; error = "数据库路径越出允许根目录（NOVA_HOST_ROOTS）: $val" }; return
+            }
+        }
+        Invoke-NovaHostAgent $stream 'db' $req 180000; return
+    }
     Send-NovaJson $stream 404 'Not Found' @{ ok = $false; error = "未知桥接端点: $path" }
 }

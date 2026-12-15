@@ -1,48 +1,7 @@
 /* 终端：宿主桥接类命令（host / ports / run）
- * run 的流式任务与取消句柄经 core 暴露给应用层（关窗时要能停掉本机进程）。 */
+ * 真正的宿主执行在 hostexec.js；app.js 对未内置的命令也走同一套流式任务 / 取消逻辑。 */
 import { escapeHtml } from '../../../system/sdk/dom.js';
-import { vfs } from '../../../system/sdk/fs.js';
-
-/** 轮询 /host/job，把新增输出按整行刷到终端；Ctrl+C 时取消任务 */
-async function streamJob(core, adapter, jobId) {
-  const mk = () => ({ buf: '' });
-  const feed = (st, text, cls) => {
-    st.buf += text.replace(/\r\n?/g, '\n');
-    const i = st.buf.lastIndexOf('\n');
-    if (i < 0) return;
-    const chunk = st.buf.slice(0, i);
-    st.buf = st.buf.slice(i + 1);
-    if (cls) core.print(`<span class="${cls}">${escapeHtml(chunk)}</span>`); else core.printText(chunk);
-  };
-  const flush = (st, cls) => {
-    if (!st.buf) return;
-    const chunk = st.buf;
-    st.buf = '';
-    if (cls) core.print(`<span class="${cls}">${escapeHtml(chunk)}</span>`); else core.printText(chunk);
-  };
-  const o = mk(), e = mk();
-  let cancelled = false;
-  core.setJobAbort(() => { cancelled = true; adapter.cancelJob(jobId).catch(() => { }); });
-  try {
-    for (;;) {
-      const r = await adapter.pollJob(jobId);
-      if (r.out) feed(o, r.out);
-      if (r.err) feed(e, r.err, 't-warn');
-      if (r.done) {
-        flush(o); flush(e, 't-warn');
-        if (cancelled) core.print('<span class="t-warn">^C 已中止</span>');
-        else if (r.timedOut) core.print('<span class="t-warn">（超时已终止）</span>');
-        else if (r.code) core.print(`<span class="t-dim">退出码 ${r.code}</span>`);
-        return;
-      }
-      await new Promise(res => setTimeout(res, 120));
-    }
-  } catch (err) {
-    core.printText(`run: ${err?.message || err}`);
-  } finally {
-    core.setJobAbort(null);
-  }
-}
+import { runHostLine } from './hostexec.js';
 
 export function createHostCommands(core) {
   return {
@@ -110,33 +69,12 @@ export function createHostCommands(core) {
       },
     },
     run: {
-      desc: '在本机执行命令（流式输出，Ctrl+C 中止）', usage: 'run <命令行>',
+      desc: '在真实宿主 shell 执行命令（流式输出，Ctrl+C 中止；等同 !命令）', usage: 'run <命令行>',
       async run(a, raw) {
         const line = raw.replace(/^\s*run\s+/, '').trim();
         if (!line) return core.printText('用法: run <命令行>（例如 run git status）');
-        const { hostfs } = await import('../../../system/sdk/index.js');
-        const info = await hostfs.probe();
-        if (!info) return core.print('<span class="t-warn">run: 未检测到宿主桥接</span> —— 需要用 start.ps1 启动');
-        const hostCwd = vfs.hostPathOf(core.cwd) || info.home || undefined;
-        const adapter = hostfs.adapter();
         core.print(`<span class="t-dim">$ ${escapeHtml(line)}</span>`);
-        /* 优先走 /host/job 流式任务；老服务器没有这个端点时回退到一次性 exec */
-        if (!core.jobApiDisabled()) {
-          let jobId = null;
-          try { jobId = await adapter.startJob(line, { cwd: hostCwd, timeoutMs: 120000 }); }
-          catch (e) {
-            if (/404|未知桥接端点/.test(String(e?.message || e))) core.disableJobApi();
-            else return core.printText(`run: ${e.message}`);
-          }
-          if (jobId) return streamJob(core, adapter, jobId);
-        }
-        try {
-          const r = await adapter.exec(line, { cwd: hostCwd, timeoutMs: 120000 });
-          if (r.stdout) core.printText(r.stdout.replace(/\n$/, ''));
-          if (r.stderr) core.print(`<span class="t-warn">${escapeHtml(r.stderr.replace(/\n$/, ''))}</span>`);
-          if (r.timedOut) core.print('<span class="t-warn">（超时已终止）</span>');
-          else if (r.code) core.print(`<span class="t-dim">退出码 ${r.code}</span>`);
-        } catch (e) { core.printText(`run: ${e.message}`); }
+        await runHostLine(core, line, { timeoutMs: 0, label: false, prefix: 'run' });
       },
     },
   };

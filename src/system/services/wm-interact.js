@@ -185,8 +185,11 @@ export function installInteraction(wm) {
       if (w.state === 'maximized' || w.state === 'minimized') return;
       wm.focus(w);
       const start = { ...w._rect, mx: e.clientX, my: e.clientY };
-      const move = (ev) => {
-        const dx = ev.clientX - start.mx, dy = ev.clientY - start.my;
+      let pending = null, raf = 0;
+      const apply = () => {
+        raf = 0;
+        if (!pending) return;
+        const dx = pending.x - start.mx, dy = pending.y - start.my;
         let { x, y } = start, rw = start.w, rh = start.h;
         if (dir.includes('e')) rw = Math.max(MIN_W, start.w + dx);
         if (dir.includes('s')) rh = Math.max(MIN_H, start.h + dy);
@@ -199,10 +202,16 @@ export function installInteraction(wm) {
         w._rect = { x, y, w: rw, h: rh };
         api.applyRect(w);
       };
+      const move = (ev) => {
+        pending = { x: ev.clientX, y: ev.clientY };
+        if (!raf) raf = requestAnimationFrame(apply);
+      };
       const up = () => {
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', up);
+        cancelAnimationFrame(raf);
+        if (wm.windows.has(w.id) && pending) apply();
         if (!wm.windows.has(w.id)) return;   // 窗口在缩放中被销毁
         w.emit('layout');
         wm._emit('state', w);

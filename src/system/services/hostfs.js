@@ -13,6 +13,9 @@
  *   startJob?(cmdline, { cwd, timeoutMs }) -> jobId      流式任务：立即返回
  *   pollJob?(jobId) -> { done, code, timedOut, out, err }  增量输出
  *   cancelJob?(jobId)                                   中止任务（杀进程树）
+ *   toolchains?()                                      JDK / Node / Maven / Gradle / IDEA 扫描
+ *   ideaRuns?(path)                                    读取项目 .idea 运行配置原始 XML
+ *   db?(payload)                                       宿主数据库执行（SQLite / JDBC）
  *
  * 安全：请求一律带自定义头 X-Nova-Host（同源简单请求无法伪造，跨站会触发预检且服务端不回 CORS 头），
  * 服务端再校验 Origin 与可选的 NOVA_HOST_TOKEN。
@@ -86,6 +89,9 @@ function createServerAdapter() {
       const d = await post('/host/ports', {});
       return Array.isArray(d.ports) ? d.ports : [];
     },
+    async toolchains() { return post('/host/toolchains', {}); },
+    async ideaRuns(p) { return post('/host/idea-runs', { path: p }); },
+    async db(payload) { return post('/host/db', payload); },
   };
 }
 

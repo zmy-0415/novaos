@@ -1,0 +1,39 @@
+/*
+ * NovaOS: run an IntelliJ IDEA "Application" configuration in a Gradle project.
+ * Invoked with:
+ *   gradle -I tools/gradle-nova-run.init.gradle novaRun \
+ *     -PnovaMainClassB64=... -PnovaArgsB64=... -PnovaVmArgsB64=... \
+ *     -PnovaWorkDirB64=... -PnovaModuleB64=... -PnovaJavaB64=...
+ * Values are UTF-8 + base64 so spaces/newlines are safe through the shell.
+ */
+import java.util.Base64
+
+def novaDecode = { Object raw ->
+    def s = raw == null ? '' : raw.toString()
+    if (!s) return ''
+    return new String(Base64.getDecoder().decode(s), 'UTF-8')
+}
+
+allprojects { p ->
+    p.afterEvaluate {
+        def hasJava = p.plugins.hasPlugin('java') || p.plugins.hasPlugin('java-library') || p.plugins.hasPlugin('application')
+        if (!hasJava) return
+        def wanted = novaDecode(p.findProperty('novaModuleB64'))
+        if (wanted && p.name != wanted) return
+        def cp = p.sourceSets.main.runtimeClasspath
+        p.tasks.register('novaRun', JavaExec) {
+            classpath = cp
+            def mainClassB64 = p.findProperty('novaMainClassB64')
+            def mainName = novaDecode(mainClassB64)
+            if (mainName) mainClass.set(mainName)
+            def argsRaw = novaDecode(p.findProperty('novaArgsB64'))
+            if (argsRaw) args = argsRaw.split('\u0000', -1) as List
+            def vmRaw = novaDecode(p.findProperty('novaVmArgsB64'))
+            if (vmRaw) jvmArgs = vmRaw.split('\u0000', -1) as List
+            def wd = novaDecode(p.findProperty('novaWorkDirB64'))
+            if (wd) workingDir = new File(wd)
+            def javaExe = novaDecode(p.findProperty('novaJavaB64'))
+            if (javaExe) executable = javaExe
+        }
+    }
+}

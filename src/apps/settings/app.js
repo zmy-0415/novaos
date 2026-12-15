@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：设置 —— 左侧导航 + 分区路由
  *
  * 六个分区各自独立成页（pages/<id>.js），页面契约 { id, title, render(ctx) }：
@@ -35,6 +36,7 @@ const PAGES = {
 const SECTION_ALIAS = { account: 'users', personalize: 'personal', display: 'system' };
 
 export default {
+  ai,
   id: 'settings',
   title: '设置',
   width: 820, height: 560,

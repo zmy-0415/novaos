@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：相册 —— 目录缩略图浏览 + 灯箱（滚轮缩放 / 拖拽平移 / 旋转 / 失败原因）+ 设为壁纸 */
 import { el, dirname, joinPath } from '../../system/sdk/dom.js';
 import { fmtBytes } from '../../system/sdk/env.js';
@@ -42,6 +43,7 @@ function failReason(src, err) {
 }
 
 export default {
+  ai,
   id: 'gallery',
   title: '相册',
   width: 880, height: 600,

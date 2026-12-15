@@ -11,7 +11,7 @@ function check(name, cond) {
 
 const IDS = ['explorer', 'calculator', 'browser', 'gallery', 'music', 'pomodoro', 'about', 'thispc',
   'file-text', 'devkit', 'gitkit', 'apitest', 'codeops', 'logview', 'default', 'terminal', 'sheet',
-  'storage', 'perfmon', 'ipcmon'];
+  'storage', 'perfmon', 'ipcmon', 'javarun', 'database', 'ssh'];
 
 /** 取出字符串里所有 id 定义与 url(#…) 引用 */
 const defs = (s) => [...String(s).matchAll(/id="([^"]+)"/g)].map(m => m[1]);

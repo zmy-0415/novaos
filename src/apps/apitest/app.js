@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：接口调试台 —— 内置 HTTP API 客户端（零依赖）
  * 集合/环境持久化到 VFS：~/接口调试/集合.json；发送走 ctx.net.fetch；
  * CORS 失败时可选经宿主桥接调用本机 curl 兜底。
@@ -24,6 +25,7 @@ import { ic } from './lib/ui.js';
 useStyle(import.meta.url);
 
 export default {
+  ai,
   id: 'apitest',
   title: '接口调试台',
   width: 1120, height: 720,

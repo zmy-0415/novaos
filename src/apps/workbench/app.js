@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：代码工作台 —— 目录树 + 多标签编辑 + 内嵌命令面板，三栏一体
  * 面向挂载的本机项目（/mnt/*）：改文件、跑命令、看到 dev server 端口一键预览，不出窗口。
  *
@@ -10,7 +11,7 @@
  */
 import { registry } from '../../system/sdk/apps.js';
 import { ipc } from '../../system/sdk/bus.js';
-import { basename, dirname, el, escapeHtml } from '../../system/sdk/dom.js';
+import { basename, el, escapeHtml } from '../../system/sdk/dom.js';
 import { vfs } from '../../system/sdk/fs.js';
 import { invalidateIndex } from '../../system/sdk/fsindex.js';
 import { hostfs } from '../../system/sdk/hostfs.js';
@@ -20,7 +21,6 @@ import { modal } from '../../system/sdk/modal.js';
 import { mounts } from '../../system/sdk/mounts.js';
 import { settings } from '../../system/sdk/settings.js';
 import { useStyle } from '../../system/sdk/style.js';
-import { collectSymbols, SYMBOL_MARK } from '../../system/sdk/symbols.js';
 import { users } from '../../system/sdk/users.js';
 import { wm } from '../../system/sdk/wm.js';
 import { langLabel } from '../editor/highlight.js';
@@ -28,7 +28,7 @@ import {
   commentPrefix, deleteLine, duplicateLine, indentLines, moveLines,
   onBackspace, onEnter, onPair, selectWordOrNext, toggleComment,
 } from './lib/edit.js';
-import { fuzzyFilter, scrollForLine } from './lib/model.js';
+import { scrollForLine } from './lib/model.js';
 import { createFindbar } from './lib/findbar.js';
 import { createPalette } from './lib/palette.js';
 import { fetchGitStatus, repoRelPath, clearGitCache } from './lib/gitdeco.js';
@@ -37,10 +37,13 @@ import { createSession } from './lib/session.js';
 import { createTree, listDir } from './lib/tree.js';
 import { createTasks } from './lib/tasks.js';
 import { createAi } from './lib/aiview.js';
+import { createProjectIndex } from './lib/project.js';
+import { createQuickOpen } from './lib/quickopen.js';
 
 useStyle(import.meta.url);
 
 export default {
+  ai,
   id: 'workbench', title: '代码工作台', width: 1180, height: 760,
   singleton: true,   // IDE 工作台只应有一个窗口：再次启动聚焦现有窗口
 
@@ -52,6 +55,12 @@ export default {
     let rootPath = '/';                                      // 树根（VFS 路径，通常在 /mnt 或 /home 下）
     let indentUnit = settings.get('wb.indent', '  ');        // '  ' | '    ' | '\t'
     let git = null;                                          // 当前项目的 git 状态（仅 /mnt 项目）
+    let fontSize = Math.min(24, Math.max(10, Number(settings.get('wb.fontSize', 13)) || 13));
+    const applyFontVars = (n) => {
+      root.style.setProperty('--wb-fs', `${n}px`);
+      root.style.setProperty('--wb-lh', `${Math.round(n * 1.55)}px`);
+    };
+    applyFontVars(fontSize);
 
     /* ---------------- 视图 / 查找条 ---------------- */
     const view = createView({ hasTabs: () => session.tabs.length > 0 });
@@ -83,10 +92,20 @@ export default {
       onExternalFsChange: () => { tree.render(); invalidateIndex(); refreshGit(); },
     });
 
+    const fileIndex = createProjectIndex({
+      getRoot: () => rootPath,
+      lister: (p) => vfs.list(p, { hidden: false }),
+    });
+    const quickOpen = createQuickOpen({
+      root, getRoot: () => rootPath, index: fileIndex,
+      getOpenPaths: () => session.tabs.map(t => t.path),
+      openFile: (p, opts) => session.openFile(p, opts),
+    });
     const tree = createTree({
       getRoot: () => rootPath,
       openFile: (p, opts) => session.openFile(p, opts),
-      onAfterRender: () => { tasks.loadScripts(); refreshGit(); },
+      onAfterRender: () => { tasks.loadScripts(); refreshGit(); fileIndex.clear(); },
+      getFiles: () => fileIndex.ensure(),
     });
 
     const tasks = createTasks({
@@ -143,19 +162,59 @@ export default {
     } }, '问 AI');
 
     const aiEditBtn = el('button', { class: 'wb-btn', title: 'AI 编辑：描述修改，先看 diff 再应用 (Ctrl+K)', onclick: () => ai.open() }, 'AI 编辑');
+    const btnFontDown = el('button', { class: 'wb-btn wb-fontbtn', title: '减小编辑器字号', text: 'A−', onclick: () => setFontSize(fontSize - 1) });
+    const btnFontUp = el('button', { class: 'wb-btn wb-fontbtn', title: '增大编辑器字号', text: 'A+', onclick: () => setFontSize(fontSize + 1) });
 
     root.append(el('div', { class: 'wb-toolbar' }, rootBtn,
       el('button', { class: 'wb-btn', title: '刷新目录树', html: icon('refresh', 14), onclick: () => tree.render() }),
       saveBtn, askAiBtn, aiEditBtn,
       el('button', { class: 'wb-btn', title: '在当前项目内全文检索 (Ctrl+Shift+F)', onclick: () => searchInProject() }, '搜文件内容'),
       el('button', { class: 'wb-btn', title: '从磁盘重新加载当前文件', onclick: () => session.reloadActive() }, '重载'),
+      btnFontDown, btnFontUp,
       el('div', { class: 'wb-grow' }),
       el('span', { class: 'wb-hosthint' }),
     ));
     root.append(tasks.scriptsEl);
-    root.append(el('div', { class: 'wb-main' }, tree.el,
-      el('div', { class: 'wb-right' }, view.tabsEl, view.crumbsEl, view.emptyEl, view.editWrap, tasks.mount())));
+    const termPanel = tasks.mount();
+    const sideSplitter = el('div', { class: 'wb-splitter wb-side-splitter', title: '拖动调整资源管理器宽度 · 双击恢复默认' });
+    const termSplitter = el('div', { class: 'wb-splitter wb-term-splitter', title: '拖动调整终端高度 · 双击恢复默认' });
+    const mainEl = el('div', { class: 'wb-main' }, tree.el, sideSplitter,
+      el('div', { class: 'wb-right' }, view.tabsEl, view.crumbsEl, view.emptyEl, view.editWrap, termSplitter, termPanel));
+    root.append(mainEl);
     root.append(view.statusEl);
+
+    /* 可拖动分栏：左侧宽 / 底部高，记忆到设置 */
+    const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+    let sideW = clampN(Number(settings.get('wb.sideWidth', 266)) || 266, 190, 520);
+    let termH = clampN(Number(settings.get('wb.termHeight', 216)) || 216, 120, 520);
+    const applySplits = () => {
+      root.style.setProperty('--wb-side-w', sideW + 'px');
+      root.style.setProperty('--wb-term-h', termH + 'px');
+    };
+    applySplits();
+    const bindSplitter = (handle, onMove, onEnd) => {
+      handle.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const move = (ev) => onMove(ev);
+        const up = () => {
+          document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
+          handle.classList.remove('dragging'); onEnd?.();
+        };
+        document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+        handle.classList.add('dragging');
+        if (handle.setPointerCapture) { try { handle.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
+      });
+    };
+    bindSplitter(sideSplitter, (ev) => {
+      const r = mainEl.getBoundingClientRect();
+      sideW = clampN(ev.clientX - r.left, 190, 520); applySplits();
+    }, () => settings.set('wb.sideWidth', sideW));
+    bindSplitter(termSplitter, (ev) => {
+      const r = mainEl.getBoundingClientRect();
+      termH = clampN(r.bottom - ev.clientY, 120, 520); applySplits();
+    }, () => settings.set('wb.termHeight', termH));
+    sideSplitter.addEventListener('dblclick', () => { sideW = 266; applySplits(); settings.set('wb.sideWidth', sideW); });
+    termSplitter.addEventListener('dblclick', () => { termH = 216; applySplits(); settings.set('wb.termHeight', termH); });
 
     /* ---------------- 状态栏可点项 ---------------- */
     view.statusEl.addEventListener('click', (e) => {
@@ -174,15 +233,21 @@ export default {
         modal.alert({ title: '语言模式', message: `${t?.path}\n由扩展名推断为 ${t?.lang ? langLabel(t.lang) : '纯文本'}。改扩展名即可切换。` });
       } else if (act === 'git') registry.launch('gitkit', { repo: vfs.hostPathOf(rootPath) || undefined });
     });
+    view.emptyEl.addEventListener('click', (e) => {
+      const act = e.target.closest?.('[data-welcome]')?.dataset.welcome;
+      if (act === 'open') quickOpen.open();
+      else if (act === 'cmd') palette.open('');
+      else if (act === 'dir') pickRoot();
+    });
 
     /* ---------------- 编辑区事件 ---------------- */
-    view.taEl.addEventListener('input', () => { session.onEdit(); view.syncOverlayScroll(); });
+    view.taEl.addEventListener('input', () => { session.onEdit(); view.scheduleOverlayScroll(); });
     view.taEl.addEventListener('scroll', () => view.syncOverlayScroll());
-    view.taEl.addEventListener('click', () => { view.paintCurLine(); session.refreshStatus(); });
+    view.taEl.addEventListener('click', () => { view.scheduleOverlayScroll(); session.scheduleRefreshStatus(); });
     view.taEl.addEventListener('keyup', (e) => {
       if (e.key === 'Shift') return;
-      view.paintCurLine();
-      session.refreshStatus();
+      view.scheduleOverlayScroll();
+      session.scheduleRefreshStatus();
     });
     view.taEl.addEventListener('blur', () => view.curLineEl.classList.add('off'));
     view.taEl.addEventListener('focus', () => { view.curLineEl.classList.remove('off'); view.paintCurLine(); });
@@ -247,66 +312,6 @@ export default {
       if (e.key === 'F3') { findbar.open('find'); return; }
     });
 
-    /* ---------------- Ctrl+P 快速找文件 / @ 跳符号 ---------------- */
-    function quickOpen(prefix = '') {
-      if (root.querySelector('.wb-qo')) return;
-      const inp = el('input', { class: 'input wb-qo-inp', placeholder: '按文件名跳转；输入 @ 检索项目符号（函数/类/方法/标题）', spellcheck: 'false' });
-      inp.value = prefix;
-      const listBox = el('div', { class: 'wb-qo-list' });
-      const pop = el('div', { class: 'wb-qo' }, inp, listBox);
-      let rows = [];
-      let token = 0;      // 异步检索时丢弃过期结果
-      const close = () => { pop.remove(); document.removeEventListener('keydown', esc, true); };
-      const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } };
-      const openRow = (r) => { session.openFile(r.path, { line: r.line || 0 }); close(); };
-      const render = async () => {
-        const my = ++token;
-        const raw = inp.value.trim();
-        const symbolMode = raw.startsWith('@');
-        const q = (symbolMode ? raw.slice(1) : raw).trim();
-        listBox.innerHTML = '';
-        rows = [];
-        if (!q) {
-          return listBox.append(el('div', { class: 'wb-qo-empty', text: symbolMode ? `检索 ${rootPath} 内的符号` : `在 ${rootPath} 内检索文件名` }));
-        }
-        if (symbolMode) {
-          listBox.append(el('div', { class: 'wb-qo-empty', text: '正在检索符号…' }));
-          const all = await collectSymbols(rootPath, { limit: 1500 });
-          if (my !== token) return;
-          rows = fuzzyFilter(q, all, r => r.name).slice(0, 14);
-          if (!rows.length) return listBox.append(el('div', { class: 'wb-qo-empty', text: '无匹配符号（宿主目录需先在树中展开过）' }));
-          rows.forEach((r, i) => {
-            const row = el('div', { class: 'wb-qo-row' + (i === 0 ? ' on' : '') },
-              el('span', { class: 'wb-qo-kind', text: SYMBOL_MARK[r.kind] || r.kind }),
-              el('span', { class: 'wb-qo-name', text: r.name }),
-              el('span', { class: 'wb-qo-dir', text: `${dirname(r.path)}:${r.line}` }));
-            row.title = r.sig;
-            row.addEventListener('click', () => openRow(r));
-            listBox.append(row);
-          });
-          return;
-        }
-        rows = fuzzyFilter(q, vfs.search(q, rootPath, 60), r => r.path).slice(0, 12);
-        if (my !== token) return;
-        if (!rows.length) return listBox.append(el('div', { class: 'wb-qo-empty', text: '无匹配（宿主目录需先在树中展开过）' }));
-        rows.forEach((r, i) => {
-          const row = el('div', { class: 'wb-qo-row' + (i === 0 ? ' on' : '') },
-            el('span', { class: 'wb-qo-name', text: basename(r.path) }),
-            el('span', { class: 'wb-qo-dir', text: dirname(r.path) }));
-          row.addEventListener('click', () => openRow(r));
-          listBox.append(row);
-        });
-      };
-      inp.addEventListener('input', render);
-      inp.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && rows.length) openRow(rows[0]);
-      });
-      document.addEventListener('keydown', esc, true);
-      root.append(pop);
-      inp.focus();
-      render();
-    }
-
     /** 在当前项目内全文检索：拉起批量查找替换（codeops）并带上项目根 */
     function searchInProject() {
       const wins = wm.windowsOf('codeops');
@@ -315,15 +320,31 @@ export default {
     }
 
     /* ---------------- 命令面板（Ctrl+Shift+P） ---------------- */
+    function setFontSize(n) {
+      const next = Math.min(24, Math.max(10, Math.round(Number(n) || fontSize)));
+      if (next === fontSize) return;
+      fontSize = next;
+      applyFontVars(fontSize);
+      settings.set('wb.fontSize', fontSize);
+      view.measure();
+      view.paintCurLine();
+      view.paintMarks(findbar.matches, findbar.visible);
+      session.refreshStatus();
+    }
+
     function COMMANDS() {
       return [
         { title: '保存文件', hint: 'Ctrl+S', run: () => session.saveActive() },
+        { title: '保存全部文件', hint: 'Ctrl+Shift+S', run: () => session.saveAll() },
+        { title: '重新打开最近关闭的标签', hint: 'Ctrl+Shift+T', run: () => session.reopenClosed() },
+        { title: '展开 / 折叠底部终端', hint: 'Ctrl+`', run: () => tasks.togglePanel() },
+        { title: '聚焦终端输入', hint: 'Ctrl+`', run: () => tasks.focusInput() },
         { title: '从磁盘重新加载当前文件', hint: '', run: () => session.reloadActive() },
         { title: '查找', hint: 'Ctrl+F', run: () => findbar.open('find') },
         { title: '替换', hint: 'Ctrl+H', run: () => findbar.open('replace') },
         { title: '跳转到行…', hint: 'Ctrl+G', run: () => session.gotoLinePrompt() },
-        { title: '快速打开文件…', hint: 'Ctrl+P', run: () => quickOpen() },
-        { title: '转到符号…', hint: 'Ctrl+Shift+O', run: () => quickOpen('@') },
+        { title: '快速打开文件…', hint: 'Ctrl+P', run: () => quickOpen.open() },
+        { title: '转到符号…', hint: 'Ctrl+Shift+O', run: () => quickOpen.open('@') },
         { title: '关闭当前标签', hint: 'Ctrl+W', run: () => session.active >= 0 && session.closeTab(session.active) },
         { title: '下一个标签', hint: 'Ctrl+Tab', run: () => session.tabs.length && session.select((session.active + 1) % session.tabs.length) },
         { title: '上一个标签', hint: 'Ctrl+Shift+Tab', run: () => session.tabs.length && session.select((session.active - 1 + session.tabs.length) % session.tabs.length) },
@@ -332,6 +353,8 @@ export default {
         { title: '复制当前行', hint: 'Ctrl+Shift+D', run: () => { const r = duplicateLine(view.taEl.value, view.taEl.selectionStart, view.taEl.selectionEnd); session.setDoc(r.text, r.start, r.end); } },
         { title: '上移/下移当前行', hint: 'Alt+↑ / Alt+↓', run: () => tasks.print('用 Alt+↑ / Alt+↓ 直接移动行', 'wb-dim') },
         { title: '切换软换行', hint: '', run: () => { view.setWrap(!view.wrapOn); session.refreshStatus(); } },
+        { title: '增大编辑器字号', hint: '', run: () => setFontSize(fontSize + 1) },
+        { title: '减小编辑器字号', hint: '', run: () => setFontSize(fontSize - 1) },
         { title: '切换缩进（2 / 4 / Tab）', hint: '', run: () => { indentUnit = indentUnit === '  ' ? '    ' : indentUnit === '    ' ? '\t' : '  '; settings.set('wb.indent', indentUnit); session.refreshStatus(); } },
         { title: '在项目内全文搜索', hint: 'Ctrl+Shift+F', run: () => searchInProject() },
         { title: '刷新目录树', hint: '', run: () => tree.render() },
@@ -348,11 +371,14 @@ export default {
     root.addEventListener('keydown', (e) => {
       const mod = e.ctrlKey || e.metaKey;
       const k = (e.key || '').toLowerCase();
-      if (mod && k === 's') { e.preventDefault(); session.saveActive(); }
+      if (mod && e.shiftKey && k === 's') { e.preventDefault(); session.saveAll(); }
+      else if (mod && k === 's') { e.preventDefault(); session.saveActive(); }
+      else if (mod && e.shiftKey && k === 't') { e.preventDefault(); session.reopenClosed(); }
+      else if (mod && (e.key === '`' || e.key === '~')) { e.preventDefault(); tasks.togglePanel(); }
       else if (mod && e.shiftKey && k === 'p') { e.preventDefault(); palette.open(''); }
-      else if (mod && e.shiftKey && k === 'o') { e.preventDefault(); quickOpen('@'); }
+      else if (mod && e.shiftKey && k === 'o') { e.preventDefault(); quickOpen.open('@'); }
       else if (mod && e.shiftKey && k === 'f') { e.preventDefault(); searchInProject(); }
-      else if (mod && k === 'p') { e.preventDefault(); quickOpen(); }
+      else if (mod && k === 'p') { e.preventDefault(); quickOpen.open(); }
       else if (mod && e.shiftKey && k === 'tab') { e.preventDefault(); if (session.tabs.length) session.select((session.active - 1 + session.tabs.length) % session.tabs.length); }
       else if (mod && k === 'tab') { e.preventDefault(); if (session.tabs.length) session.select((session.active + 1) % session.tabs.length); }
       else if (mod && k === 'w') { e.preventDefault(); if (session.active >= 0) session.closeTab(session.active); }

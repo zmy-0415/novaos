@@ -4,6 +4,7 @@
 const {
   newBoard, parseBoard, addColumn, removeColumn, addCard, removeCard,
   moveCard, filterCards, allTags, boardStats, findCard, DEFAULT_COLUMNS,
+  normalizeChecklist, cardChecklistStats,
 } = await import('../src/apps/kanban/lib/model.js');
 
 let fail = 0;
@@ -33,6 +34,17 @@ check('filterCards：文本过滤', filterCards(b, { q: '验收' }).reduce((s, x
 check('filterCards：标签过滤', filterCards(b, { tag: 'bug' }).reduce((s, x) => s + x.cards.length, 0) === 1);
 const st = boardStats(b);
 check('boardStats：总数与逾期', st.total === 4 && st.overdue === 1);
+const ckCard = addCard(b, c0.id, { title: '带子任务', checklist: [{ text: '步骤一' }, { text: '步骤二', done: true }, { text: ' ' }] });
+const cks = cardChecklistStats(ckCard);
+check('checklist：addCard 清洗并统计进度', ckCard.checklist.length === 2 && cks.total === 2 && cks.done === 1 && cks.pct === 50);
+check('checklist：过滤可命中子任务文本', filterCards(b, { q: '步骤二' }).reduce((s, x) => s + x.cards.length, 0) === 1);
+check('boardStats：汇总子任务总数与完成数', (() => {
+  const agg = boardStats({ columns: [{ cards: [{ checklist: [{ text: 'a', done: true }, { text: 'b' }] }] }] });
+  return agg.checklistTotal === 2 && agg.checklistDone === 1;
+})());
+const parsedCk = parseBoard(JSON.stringify({ name: 'x', columns: [{ title: '列', cards: [{ title: '卡', checklist: [{ text: 'a', done: true }, { text: '' }] }] }] }));
+check('checklist：parseBoard 清洗旧/脏数据', parsedCk.columns[0].cards[0].checklist.length === 1 && parsedCk.columns[0].cards[0].checklist[0].done === true);
+check('checklist：normalizeChecklist 非数组安全', normalizeChecklist(null).length === 0);
 check('removeCard：删除', removeCard(b, k2.id) && !findCard(b, k2.id));
 check('removeColumn：删列', removeColumn(b, c2.id) && !b.columns.find(x => x.id === c2.id));
 

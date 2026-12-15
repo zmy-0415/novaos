@@ -1,3 +1,4 @@
+import ai from './ai.js';
 /* NovaOS 应用：性能监视器 —— 实时 FPS / 帧时间 / JS 堆 / 进程与界面节点 / 开机耗时
  *
  * 与任务管理器分工：任务管理器看「哪个进程在跑」，这里看「跑得顺不顺」。
@@ -22,6 +23,7 @@ const cafFn = (id) => {
 };
 
 export default {
+  ai,
   id: 'perfmon',
   title: '性能监视器',
   width: 780, height: 580,

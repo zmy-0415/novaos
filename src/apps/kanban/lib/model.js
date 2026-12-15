@@ -1,5 +1,5 @@
 /* 看板纯模型（node 可测）：board = { version, name, columns:[{id,title,cards:[card]}] }
- * card = { id, title, note, tags:[], prio:0|1|2, due:'YYYY-MM-DD', created }
+ * card = { id, title, note, tags:[], prio:0|1|2, due:'YYYY-MM-DD', checklist:[], created }
  */
 let seq = 0;
 export function uid(p = 'k') {
@@ -7,6 +7,19 @@ export function uid(p = 'k') {
 }
 
 export const DEFAULT_COLUMNS = ['待办', '进行中', '待验收', '已完成'];
+
+/** 子任务清洗：过滤空文本，补 id 与 done */
+export function normalizeChecklist(items) {
+  if (!Array.isArray(items)) return [];
+  return items.filter(x => x && typeof x === 'object' && String(x.text ?? '').trim())
+    .map(x => ({ id: x.id || uid('i'), text: String(x.text).trim(), done: !!x.done }));
+}
+
+export function cardChecklistStats(card) {
+  const list = Array.isArray(card?.checklist) ? card.checklist : [];
+  const total = list.length, done = list.filter(x => x && x.done).length;
+  return { total, done, pct: total ? Math.round(done * 100 / total) : 0 };
+}
 
 export function newBoard(name = '未命名看板') {
   return {
@@ -28,7 +41,8 @@ export function parseBoard(text) {
     c.id = c.id || uid('c');
     c.cards = c.cards.filter(x => x && typeof x.title === 'string').map(x => ({
       id: x.id || uid('k'), title: x.title, note: x.note || '', tags: Array.isArray(x.tags) ? x.tags : [],
-      prio: [0, 1, 2].includes(x.prio) ? x.prio : 0, due: x.due || '', created: x.created || Date.now(),
+      prio: [0, 1, 2].includes(x.prio) ? x.prio : 0, due: x.due || '',
+      checklist: normalizeChecklist(x.checklist), created: x.created || Date.now(),
     }));
   }
   o.version = o.version || 1;
@@ -52,10 +66,10 @@ export function removeColumn(board, id) {
   if (i >= 0) board.columns.splice(i, 1);
   return i >= 0;
 }
-export function addCard(board, colId, { title, note = '', tags = [], prio = 0, due = '' }) {
+export function addCard(board, colId, { title, note = '', tags = [], prio = 0, due = '', checklist = [] }) {
   const col = findColumn(board, colId);
   if (!col || !title) return null;
-  const card = { id: uid('k'), title, note, tags, prio, due, created: Date.now() };
+  const card = { id: uid('k'), title, note, tags, prio, due, checklist: normalizeChecklist(checklist), created: Date.now() };
   col.cards.push(card);
   return card;
 }
@@ -84,7 +98,8 @@ export function filterCards(board, { q = '', tag = '' } = {}) {
   const out = [];
   for (const c of board.columns) {
     const cards = c.cards.filter(k =>
-      (!qq || k.title.toLowerCase().includes(qq) || (k.note || '').toLowerCase().includes(qq)) &&
+      (!qq || k.title.toLowerCase().includes(qq) || (k.note || '').toLowerCase().includes(qq) ||
+        (k.checklist || []).some(x => x.text.toLowerCase().includes(qq))) &&
       (!tag || (k.tags || []).includes(tag)));
     out.push({ column: c, cards });
   }
@@ -100,6 +115,12 @@ export function allTags(board) {
 
 export function boardStats(board) {
   const total = board.columns.reduce((s, c) => s + c.cards.length, 0);
+  let checklistDone = 0, checklistTotal = 0;
+  for (const c of board.columns) for (const k of c.cards) {
+    const s = cardChecklistStats(k);
+    checklistDone += s.done;
+    checklistTotal += s.total;
+  }
   const overdue = (() => {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     let n = 0;
@@ -108,5 +129,5 @@ export function boardStats(board) {
     }
     return n;
   })();
-  return { total, overdue, columns: board.columns.length };
+  return { total, overdue, columns: board.columns.length, checklistDone, checklistTotal };
 }

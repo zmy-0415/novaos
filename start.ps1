@@ -101,7 +101,7 @@ if (Test-Path -LiteralPath $NovaHostApi) {
     try {
         . $NovaHostApi
         $novaRootsTip = if ($env:NOVA_HOST_ROOTS) { "根目录白名单: $env:NOVA_HOST_ROOTS" } else { '根目录白名单: 未设置（全盘可访问，个人机适用；可用 NOVA_HOST_ROOTS 收紧）' }
-        Write-Host "   宿主桥接: 已启用（/host/fs · /host/exec · /host/job · /host/ports）· $($novaRootsTip)· 令牌: $(if ($env:NOVA_HOST_TOKEN) { '已启用' } else { '未启用' })" -ForegroundColor Gray
+        Write-Host "   宿主桥接: 已启用（fs · exec · job · ports · toolchains · idea-runs · db）· $($novaRootsTip)· 令牌: $(if ($env:NOVA_HOST_TOKEN) { '已启用' } else { '未启用' })" -ForegroundColor Gray
     } catch {
         Write-Host "   宿主桥接: 加载失败，已禁用（$($_.Exception.Message)）" -ForegroundColor DarkYellow
     }

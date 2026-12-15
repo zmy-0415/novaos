@@ -15,6 +15,13 @@ check('langOf: index.html → html', langOf('index.html') === 'html');
 check('langOf: 指南.md → md', langOf('/home/文档/NovaOS 指南.md') === 'md');
 check('langOf: 笔记.txt → null（纯文本不高亮）', langOf('笔记.txt') === null);
 check('langLabel: js', langLabel('js') === 'JavaScript');
+check('langOf: Main.java → java', langOf('src/Main.java') === 'java' && langLabel('java') === 'Java');
+check('langOf: build.gradle → java / app.kt → kotlin', langOf('build.gradle') === 'java' && langOf('app.kt') === 'kotlin' && langLabel('kotlin') === 'Kotlin');
+check('langOf: Python / SQL / Shell / YAML / Vue', langOf('tool.py') === 'py' && langOf('q.sql') === 'sql' && langOf('run.sh') === 'sh' && langOf('application.yml') === 'yaml' && langOf('App.vue') === 'html');
+check('Java 高亮：关键字/字符串/数字', highlight('public class A { int n = 12; String s = "x"; }', 'java').includes('tok-kw') && highlight('int n = 12;', 'java').includes('tok-num'));
+check('Python 高亮：def 与注释', highlight('def add(a, b): # sum\n    return a + b', 'py').includes('tok-kw') && highlight('# hi', 'py').includes('tok-cmt'));
+check('SQL 高亮：SELECT/字符串', highlight("select * from t where name = 'a'", 'sql').includes('tok-kw') && highlight("select 'a'", 'sql').includes('tok-str'));
+check('新语言高亮：输出文本不丢字且已转义', highlight('const 中文 = "<x>";', 'java').replace(/<[^>]+>/g, '') === 'const 中文 = "&lt;x&gt;";');
 
 /* HTML 转义（安全关键） */
 const xss = highlight('<script>alert("x")&</script>', 'html');

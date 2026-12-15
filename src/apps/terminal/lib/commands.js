@@ -64,6 +64,7 @@ export function createCommands(core) {
           .map(([k, v]) => `<span class="t-cmd">${k.padEnd(10)}</span><span class="t-dim">${escapeHtml(v.desc || '')}</span>`);
         core.print(`<span class="t-cmd">help</span><span class="t-dim">显示本帮助</span>`);
         core.print(rows.join('<br>'));
+        core.print('<span class="t-dim">非内置命令（git / mvn / npm / node …）会交给真实宿主 shell；!命令 可强制走宿主，run 也可执行。</span>');
       },
     },
     ...createFsCommands(core),

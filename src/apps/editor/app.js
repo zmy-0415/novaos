@@ -1,6 +1,7 @@
-/* NovaOS 应用：文本编辑器 —— 行号 / 语法高亮 / 查找替换 / 未保存保护 / 打开保存 / AI 子菜单 */
-import { ai, contextBlock } from '../../system/sdk/ai.js';
-import { ipc } from '../../system/sdk/bus.js';
+import ai from './ai.js';
+/* NovaOS 应用：文本编辑器 —— 多标签 / 会话恢复 / 行号 / 语法高亮 / 查找替换 / AI
+ * 标签会话在 lib/session.js，AI 能力在 lib/ai.js，app.js 只负责装配与交互。
+ */
 import { el, basename } from '../../system/sdk/dom.js';
 import { fmtTime } from '../../system/sdk/env.js';
 import { pickFile as pickTextFile } from '../../system/sdk/filepicker.js';
@@ -10,78 +11,56 @@ import { icon } from '../../system/sdk/icons.js';
 import { showMenu } from '../../system/sdk/menu.js';
 import { modal } from '../../system/sdk/modal.js';
 import { notify } from '../../system/sdk/notify.js';
+import { processMgr } from '../../system/sdk/process.js';
 import { useStyle } from '../../system/sdk/style.js';
 import { users } from '../../system/sdk/users.js';
-
-
-
-
-
-
-
 import { highlight, langOf, langLabel } from './highlight.js';
-
-
-
-
-
+import { createEditorAi } from './lib/ai.js';
+import { askUnsaved } from './lib/dialog.js';
+import { serializeSession, parseSession, isDirtyTab, MAX_TABS } from './lib/session.js';
+import { updateTabIndicator, createTypingScheduler } from './lib/perf.js';
+export { lineDiff } from './lib/diff.js';
 useStyle(import.meta.url);
-
-const AI_MAX_CHARS = 20000;   // 发送给模型的文本上限
-
-/* 行级 LCS diff：返回 [{ t: ' '|'-'|'+', s }] */
-export function lineDiff(oldText, newText) {
-  const a = String(oldText).split('\n');
-  const b = String(newText).split('\n');
-  const n = a.length, m = b.length;
-  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-    }
-  }
-  const rows = [];
-  let i = 0, j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) { rows.push({ t: ' ', s: a[i] }); i++; j++; }
-    else if (dp[i + 1][j] >= dp[i][j + 1]) { rows.push({ t: '-', s: a[i] }); i++; }
-    else { rows.push({ t: '+', s: b[j] }); j++; }
-  }
-  while (i < n) rows.push({ t: '-', s: a[i++] });
-  while (j < m) rows.push({ t: '+', s: b[j++] });
-  return rows;
-}
-
+const SESSION_PATH = '/system/editor.json';
+const SESSION_DELAY = 650;
 export default {
+  ai,
   id: 'editor',
   title: '文本编辑器',
-  width: 780, height: 540,
-
+  width: 820, height: 580,
   setup(ctx) {
-    const { win, args, ipc } = ctx;
-    let path = args?.path || null;
-    let dirty = false;
-
+    const { win, args } = ctx;
+    let tabs = [];
+    let activeId = 0;
+    let idSeq = 0, untitledSeq = 0;
+    let lang = langOf('');
+    let sessionTimer = 0, sessionReady = false;
+    let gutterLines = -1;
+    /* 多个编辑器窗口共用一份 /system/editor.json：只让最早的那个窗口持有会话，
+       否则后开的窗口会恢复出重复标签，并把前一个窗口的草稿覆盖掉 */
+    const ownsSession = ![...processMgr.procs.values()].some(p => p.appId === 'editor' && p.pid !== ctx.pid);
+    const curTab = () => tabs.find(t => t.id === activeId) || tabs[0] || null;
     /* ---------- DOM ---------- */
     win.body.classList.add('app-editor');
+    const tabsEl = el('div', { class: 'ed-tabs' });
+    const btnAddTab = el('button', { class: 'ed-tab-add', type: 'button', title: '新建标签页', html: icon('plus', 13) });
     const gutter = el('div', { class: 'ed-gutter mono' });
     const area = el('textarea', { class: 'ed-area mono', spellcheck: 'false', placeholder: '开始输入…' });
-    area.setAttribute('wrap', 'off');   // 关闭软换行：高亮层与输入层的行列才能严格对齐
+    area.setAttribute('wrap', 'off');
     const hl = el('pre', { class: 'ed-hl mono', 'aria-hidden': 'true' });
-    const scroller = el('div', { class: 'ed-wrap' }, gutter, area);
-
-    const btnNew = el('button', { class: 'ed-btn', title: '新建', html: icon('file', 15) });
+    const btnNew = el('button', { class: 'ed-btn', title: '新建标签页', html: icon('file', 15) });
     const btnOpen = el('button', { class: 'ed-btn', title: '打开', html: icon('folder', 15) });
     const btnSave = el('button', { class: 'ed-btn', title: '保存 (Ctrl+S)', html: icon('save', 15) });
     const btnSaveAs = el('button', { class: 'ed-btn ed-wide', text: '另存为' });
     const btnFind = el('button', { class: 'ed-btn ed-wide', text: '查找' });
-    const toolbar = el('div', { class: 'ed-toolbar' }, btnNew, btnOpen, btnSave, btnSaveAs, btnFind,
+    const btnGoto = el('button', { class: 'ed-btn ed-wide', text: '转到行' });
+    const toolbar = el('div', { class: 'ed-toolbar' }, btnNew, btnOpen, btnSave, btnSaveAs, btnFind, btnGoto,
       el('span', { class: 'grow' }));
-
     const findInput = el('input', { class: 'input', placeholder: '查找', style: { width: '150px' } });
     const repInput = el('input', { class: 'input', placeholder: '替换为', style: { width: '150px' } });
+    const findCount = el('span', { class: 'hint ed-find-count', text: '' });
     const findBar = el('div', { class: 'ed-find', hidden: true },
-      findInput, repInput,
+      findInput, repInput, findCount,
       el('button', { class: 'btn', text: '下一个', onclick: findNext }),
       el('button', { class: 'btn', text: '替换', onclick: replaceOne }),
       el('button', { class: 'btn', text: '全部替换', onclick: replaceAll }),
@@ -90,61 +69,248 @@ export default {
         onclick: () => { findBar.hidden = true; area.focus(); },
       }),
     );
-
     const status = el('div', { class: 'ed-status' });
-    win.body.append(toolbar, findBar, el('div', { class: 'ed-body' }, gutter, hl, area), status);
-
-    /* ---------- 语法高亮 ---------- */
-    let lang = langOf(path || '');
-    const langTag = el('span', { class: 'ed-lang' });
-    function renderHl() {
-      hl.innerHTML = highlight(area.value, lang) + '\n';
-      langTag.textContent = langLabel(lang);
+    win.body.append(tabsEl, toolbar, findBar, el('div', { class: 'ed-body' }, gutter, hl, area), status);
+    /* ---------- 标签模型 ---------- */
+    function makeTab(init = {}) {
+      const path = init.path || null;
+      return {
+        id: ++idSeq,
+        path,
+        value: String(init.value ?? ''),
+        saved: String(init.saved ?? init.value ?? ''),
+        selStart: Number(init.selStart) || 0,
+        selEnd: Number(init.selEnd) || 0,
+        scrollTop: Number(init.scrollTop) || 0,
+        untitled: path ? 0 : (init.untitled || ++untitledSeq),
+      };
     }
-    function setPath(p) { path = p; lang = langOf(p || ''); }
-
-    /* ---------- 状态 ---------- */
-    const title = () => `${dirty ? '• ' : ''}${path ? basename(path) : '未命名'} - 文本编辑器`;
-    const syncTitle = () => win.setTitle(title());
-
+    function addTab(init = {}) {
+      if (tabs.length >= MAX_TABS) {
+        notify.push({ title: '文本编辑器', body: `最多同时打开 ${MAX_TABS} 个标签`, icon: 'info', source: '文本编辑器' });
+        return null;
+      }
+      const t = makeTab(init);
+      tabs.push(t);
+      return t;
+    }
+    function tabName(t) {
+      if (!t) return '未命名';
+      if (t.path) return basename(t.path);
+      return t.untitled ? `未命名 ${t.untitled}` : '未命名';
+    }
+    function saveViewState() {
+      const t = curTab();
+      if (!t) return;
+      t.value = area.value;
+      t.selStart = area.selectionStart || 0;
+      t.selEnd = area.selectionEnd || 0;
+      t.scrollTop = area.scrollTop || 0;
+    }
+    /* ---------- 渲染 ---------- */
+    function renderTabs() {
+      tabsEl.innerHTML = '';
+      for (const t of tabs) {
+        const dirty = isDirtyTab(t);
+        const tab = el('div', {
+          class: 'ed-tab' + (t.id === activeId ? ' on' : ''), title: t.path || tabName(t),
+          onclick: () => switchTab(t.id),
+        },
+        el('span', { class: 'ed-tab-name', text: tabName(t) }),
+        dirty ? el('span', { class: 'ed-tab-dot', text: '●', title: '未保存' }) : null,
+        el('button', {
+          class: 'ed-tab-x', type: 'button', title: '关闭标签',
+          html: icon('chrome-close', 9),
+          onclick: (e) => { e?.stopPropagation?.(); closeTab(t.id); },
+        }));
+        tabsEl.append(tab);
+      }
+      tabsEl.append(btnAddTab);
+    }
+    function syncTitle() {
+      const t = curTab();
+      win.setTitle(`${t && isDirtyTab(t) ? '• ' : ''}${t ? tabName(t) : '未命名'} - 文本编辑器`);
+    }
     function updateGutter() {
       const n = area.value.split('\n').length;
-      gutter.innerHTML = Array.from({ length: n }, (_, i) => `<div>${i + 1}</div>`).join('');
+      if (n !== gutterLines) {
+        gutterLines = n;
+        gutter.innerHTML = Array.from({ length: n }, (_, i) => `<div>${i + 1}</div>`).join('');
+      }
       gutter.scrollTop = area.scrollTop;
     }
+    function renderHl() {
+      hl.innerHTML = highlight(area.value, lang) + '\n';
+      hl.scrollTop = area.scrollTop;
+      hl.scrollLeft = area.scrollLeft;
+      win.body.classList.remove('ed-typing');
+    }
     function updateStatus() {
+      const t = curTab();
       const pos = area.value.slice(0, area.selectionStart);
       const ln = pos.split('\n').length;
       const col = pos.length - pos.lastIndexOf('\n');
-      const st = vfs.stat(path)?.modified || Date.now();
+      const st = t?.path ? (vfs.stat(t.path)?.modified || Date.now()) : 0;
       status.innerHTML = '';
       status.append(
         el('span', { text: `Ln ${ln}, Col ${col}` }),
-        el('span', { text: `${area.value.length} 字符` }),
-        langTag,
-        path
-          ? el('span', { class: 'ed-path', title: path, text: `${path} · ${fmtTime(st)}` })
+        el('span', { text: `${area.value.length} 字符 / ${area.value.split('\n').length} 行` }),
+        el('span', { class: 'ed-lang', text: langLabel(lang) }),
+        t?.path
+          ? el('span', { class: 'ed-path', title: t.path, text: `${t.path} · ${fmtTime(st)}` })
           : el('span', { class: 'ed-path', text: '未保存' }),
       );
     }
-
-    /* 程序化修改缓冲区（setRangeText / value 赋值）不会触发 input 事件，
-       必须手动同步标题/行号栏/状态栏/高亮层——否则透明 textarea 底下的高亮层
-       停留在旧内容，屏幕显示与真实缓冲区脱节 */
-    const bump = () => { dirty = true; syncTitle(); updateGutter(); updateStatus(); renderHl(); };
-
+    function applyActive(restoreView = true) {
+      const t = curTab();
+      if (!t) return;
+      lang = langOf(t.path || '');
+      area.value = t.value;
+      if (restoreView) {
+        try {
+          const len = area.value.length;
+          area.setSelectionRange(Math.min(t.selStart, len), Math.min(t.selEnd, len));
+          area.scrollTop = t.scrollTop;
+        } catch { /* 桩环境 */ }
+      }
+      gutter.scrollTop = area.scrollTop;
+      hl.scrollTop = area.scrollTop;
+      hl.scrollLeft = area.scrollLeft;
+      renderTabs(); syncTitle(); updateGutter(); renderHl(); updateStatus();
+    }
+    const typing = createTypingScheduler({
+      body: win.body, getLength: () => area.value.length,
+      onPaint: () => { updateGutter(); updateStatus(); syncTitle(); },
+      onHighlight: renderHl,
+    });
+    const bump = () => {
+      const t = curTab();
+      if (t) t.value = area.value;
+      updateTabIndicator({ tabsEl, tabs, tab: t, isDirty: isDirtyTab, nameOf: tabName });
+      typing.schedulePaint();
+      typing.scheduleHighlight();
+      scheduleSession();
+    };
     area.addEventListener('input', bump);
-    area.addEventListener('scroll', () => { gutter.scrollTop = area.scrollTop; hl.scrollTop = area.scrollTop; hl.scrollLeft = area.scrollLeft; });
-    area.addEventListener('keyup', updateStatus);
-    area.addEventListener('click', updateStatus);
-
-    /* 右键：编辑操作 */
+    area.addEventListener('scroll', () => {
+      gutter.scrollTop = area.scrollTop;
+      hl.scrollTop = area.scrollTop;
+      hl.scrollLeft = area.scrollLeft;
+    });
+    area.addEventListener('keyup', typing.schedulePaint);
+    area.addEventListener('click', typing.schedulePaint);
+    /* ---------- 标签操作 ---------- */
+    function newBlankTab() {
+      saveViewState();
+      const t = addTab({ value: '', saved: '' });
+      if (!t) return;
+      activeId = t.id;
+      applyActive(false);
+      area.focus();
+      scheduleSession();
+    }
+    function switchTab(id) {
+      if (id === activeId) return;
+      saveViewState();
+      activeId = id;
+      applyActive(true);
+      area.focus();
+      scheduleSession();
+    }
+    async function openFile(p) {
+      saveViewState();
+      const existing = tabs.find(t => t.path === p);
+      if (existing) { switchTab(existing.id); return; }
+      let text;
+      try { text = await vfs.read(p); }
+      catch (e) { modal.alert({ title: '打开失败', message: e.message }); return; }
+      const blank = tabs.length === 1 && !tabs[0].path && !tabs[0].value && !tabs[0].saved;
+      if (blank) {
+        const t = tabs[0];
+        t.path = p; t.value = text; t.saved = text; t.selStart = 0; t.selEnd = 0; t.scrollTop = 0; t.untitled = 0;
+        activeId = t.id;
+      } else {
+        const t = addTab({ path: p, value: text, saved: text });
+        if (!t) return;
+        activeId = t.id;
+      }
+      applyActive(false);
+      area.focus();
+      scheduleSession();
+    }
+    async function closeTab(id) {
+      const t = tabs.find(x => x.id === id);
+      if (!t) return;
+      if (isDirtyTab(t)) {
+        const action = await askUnsaved('关闭标签', `“${tabName(t)}”有未保存的修改。`);
+        if (action === 'cancel') return;
+        if (action === 'save' && !(await saveTab(t))) return;
+      }
+      const idx = tabs.findIndex(x => x.id === id);
+      tabs.splice(idx, 1);
+      if (!tabs.length) {
+        const blankTab = addTab({ value: '', saved: '' });
+        activeId = blankTab.id;
+        applyActive(false);
+      } else if (activeId === id) {
+        activeId = tabs[Math.min(idx, tabs.length - 1)].id;
+        applyActive(true);
+      } else {
+        renderTabs(); syncTitle(); updateStatus();
+      }
+      scheduleSession();
+    }
+    /* ---------- 会话持久化 ---------- */
+    function scheduleSession() {
+      if (!ownsSession || !sessionReady) return;
+      clearTimeout(sessionTimer);
+      /* 大量未保存内容写 IndexedDB 时稍微延后，避免每个输入停顿都触发重序列化 */
+      let dirtySize = 0;
+      for (const t of tabs) if (isDirtyTab(t)) dirtySize += t.value.length + t.saved.length;
+      const delay = dirtySize > 200000 ? 1500 : dirtySize > 60000 ? 1000 : SESSION_DELAY;
+      sessionTimer = setTimeout(() => persistSession(), delay);
+    }
+    function persistSession(opts = {}) {
+      if (!ownsSession || !sessionReady) return;
+      clearTimeout(sessionTimer);
+      saveViewState();
+      const activeIndex = Math.max(0, tabs.findIndex(t => t.id === activeId));
+      const data = serializeSession(tabs, activeIndex, { includeDirty: opts.includeDirty !== false });
+      try { vfs.write(SESSION_PATH, JSON.stringify(data)).catch(() => { }); } catch { /* 桩环境 */ }
+    }
+    async function restoreSession() {
+      let sess;
+      try { sess = parseSession(await vfs.read(SESSION_PATH)); } catch { return false; }
+      if (!sess.tabs.length) return false;
+      if (tabs.length !== 1 || tabs[0].path || tabs[0].value || tabs[0].saved) return false;
+      const restored = [];
+      for (const entry of sess.tabs) {
+        let value = entry.value;
+        if (value == null && entry.path) {
+          try { value = await vfs.read(entry.path); } catch { continue; }
+        }
+        if (value == null) continue;
+        const t = makeTab({
+          path: entry.path, value,
+          saved: entry.saved != null ? entry.saved : value,
+          selStart: entry.selStart, selEnd: entry.selEnd, scrollTop: entry.scrollTop,
+        });
+        restored.push(t);
+      }
+      if (!restored.length) return false;
+      tabs = restored;
+      activeId = restored[Math.min(sess.active, restored.length - 1)].id;
+      applyActive(true);
+      return true;
+    }
+    /* ---------- AI ---------- */
+    const aiCtl = createEditorAi({ area, getPath: () => curTab()?.path || null, bump });
     area.addEventListener('contextmenu', e => {
       e.preventDefault();
       const hasSel = area.value.slice(area.selectionStart, area.selectionEnd).length > 0;
       showMenu(e.clientX, e.clientY, [
         { label: '剪切', icon: 'scissors', shortcut: 'Ctrl+X', disabled: !hasSel, action: async () => {
-          try { await navigator.clipboard.writeText(area.value.slice(area.selectionStart, area.selectionEnd)); } catch { /* 剪贴板不可用 */ }
+          try { await navigator.clipboard.writeText(area.value.slice(area.selectionStart, area.selectionEnd)); } catch { /* 忽略 */ }
           area.setRangeText('', area.selectionStart, area.selectionEnd, 'end');
           bump();
         } },
@@ -156,233 +322,68 @@ export default {
             const t = await navigator.clipboard.readText();
             area.setRangeText(t, area.selectionStart, area.selectionEnd, 'end');
             bump();
-          } catch { /* 权限拒绝时静默 */ }
+          } catch { /* 忽略 */ }
         } },
         { label: '全选', icon: 'grid', shortcut: 'Ctrl+A', action: () => area.select() },
         { sep: true },
-        { label: 'AI', icon: 'sparkle', submenu: aiMenuItems(hasSel) },
+        { label: 'AI', icon: 'sparkle', submenu: aiCtl.menuItems(hasSel) },
       ]);
     });
-    area.addEventListener('keydown', e => {
-      if (e.ctrlKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); save(); }
-      else if (e.ctrlKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); findBar.hidden = false; findInput.focus(); }
-      else if (e.key === 'Tab') {
-        e.preventDefault();
-        const s = area.selectionStart, epos = area.selectionEnd;
-        area.setRangeText('    ', s, epos, 'end');
-        bump();
-      }
-    });
-
-    /* ---------- AI 集成（docs/ai-design.md §6.1） ----------
-     * 原则：改写/替换一律先 diff 确认再落地；未配置 key 时入口引导去设置。 */
-    let aiBusy = false;
-
-    function aiGuide() {
-      modal.alert({ title: '先配置 AI 服务', message: '尚未配置 AI 服务：到 设置 → AI 服务 选择服务商并填入你自己的 API Key（密钥只保存在本机）。' });
-    }
-
-    /** 行级 diff 确认卡：+绿 −红，确认后才应用到缓冲区 */
-    function showDiffConfirm({ title, original, updated }) {
-      return new Promise(resolve => {
-        modal.open((card, close) => {
-          const rows = lineDiff(original, updated);
-          const list = el('div', { class: 'ed-diff mono' });
-          for (const r of rows) {
-            list.append(el('div', { class: `ed-diff-row ${r.t === '+' ? 'add' : r.t === '-' ? 'del' : 'ctx'}` },
-              el('span', { class: 'ed-diff-sign', text: r.t }),
-              el('span', { class: 'ed-diff-txt', text: r.s })));
-          }
-          card.append(
-            el('h3', { text: title || 'AI 修改预览' }),
-            el('div', { class: 'hint', style: { marginBottom: '8px' }, text: '+ 将写入的内容 · − 将被替换的内容。确认前不会改动文件。' }),
-            list,
-            el('div', { class: 'modal-btns' },
-              el('button', { class: 'btn', text: '放弃', onclick: () => close(false) }),
-              el('button', { class: 'btn primary', text: '应用到文本', onclick: () => close(true) })),
-          );
-        }).then(ok => resolve(!!ok));
-      });
-    }
-
-    /* 改写 / 翻译 / 自定义指令 共用执行体见 aiRun（AI 输出 → diff 确认 → 应用，绝不静默改写） */
-
-    /* 续写：取光标前约 2000 字作上下文，流式打字插入；完成后可撤销本次插入 */
-    async function aiContinue() {
-      if (aiBusy) return;
-      if (!ai.ready()) { aiGuide(); return; }
-      const pos = area.selectionStart;
-      const before = area.value.slice(Math.max(0, pos - 2000), pos);
-      if (!before.trim()) { modal.alert({ title: '续写', message: '光标前没有可参考的内容，先写一点再续写。' }); return; }
-      aiBusy = true;
-      const ctl = new AbortController();
-      const snap = { value: area.value, start: pos, end: area.selectionEnd };
-      let insertAt = pos;
-      let pending = '';
-      let raf = 0;
-      const paint = () => {
-        raf = 0;
-        if (!pending) return;
-        area.setRangeText(pending, insertAt, insertAt, 'end');
-        insertAt += pending.length;
-        pending = '';
-        bump();
-        area.setSelectionRange(insertAt, insertAt);
-        area.scrollTop = area.scrollHeight;   // 跟随流式光标
-      };
-      try {
-        const r = await ai.chat([
-          { role: 'system', content: '你是编辑器续写助手。直接输出续写的正文：不要解释、不要重复已有内容、不要代码围栏；与上文语言和风格保持一致。' },
-          { role: 'user', content: `${contextBlock({ title: path ? basename(path) : '未命名', content: before })}\n\n请从上述正文结尾处自然续写一段（120 字以内）。` },
-        ], {
-          appId: 'editor', signal: ctl.signal,
-          onDelta: (delta) => {
-            pending += delta;
-            if (!raf) raf = requestAnimationFrame(paint);
-          },
-        });
-        if (raf) { cancelAnimationFrame(raf); paint(); }
-        notify.push({
-          title: '续写完成',
-          body: r.interrupted ? '连接中断，已保留部分插入' : `已插入约 ${r.text.length} 字`,
-          icon: 'sparkle', source: '编辑器 · AI',
-          action: () => {   // 撤销本次插入（不依赖原生 undo）
-            area.value = snap.value;
-            area.setSelectionRange(snap.start, snap.end);
-            bump();
-            area.focus();
-          },
-        });
-      } catch (e) {
-        if (e?.code !== 'AI_ABORTED') modal.alert({ title: 'AI 调用失败', message: String(e?.message || e) });
-      } finally {
-        aiBusy = false;
-      }
-    }
-
-    /* 解释这段：带选区/全文上下文打开 AI 侧边栏提问，不改动文本 */
-    function aiExplain() {
-      const sel = area.value.slice(area.selectionStart, area.selectionEnd);
-      const ctx = {
-        kind: 'file',
-        title: path ? basename(path) : '未命名',
-        path: path || '',
-        selection: sel || '',
-        content: sel ? '' : area.value.slice(0, AI_MAX_CHARS),
-      };
-      ipc.emit('shell/toggle-ai', { ask: sel ? '请解释选中的这段内容' : '请解释当前文件的内容', ctx });
-    }
-
-    function aiMenuItems(hasSel) {
-      if (!ai.ready()) {
-        return [{ label: 'AI 未配置 — 去设置…', icon: 'gear', action: aiGuide }];
-      }
-      return [
-        { label: '改写润色', icon: 'pencil', disabled: !hasSel || aiBusy, action: () => aiRun('请改写润色下面的文本：保持原意与语言，表达更通顺专业，只输出改写结果。') },
-        { label: '翻译（中 ↔ 英）', icon: 'globe', disabled: !hasSel || aiBusy, action: () => aiRunTranslate() },
-        { label: '续写', icon: 'chev-r', disabled: aiBusy, action: aiContinue },
-        { label: '解释这段', icon: 'info', action: aiExplain },
-        { label: '自定义指令…', icon: 'sliders', disabled: aiBusy, action: async () => {
-          const cmd = await modal.prompt({ title: '自定义 AI 指令', label: '对选中文本执行什么操作？', value: '' });
-          if (!cmd || !cmd.trim()) return;
-          aiRun(cmd.trim());
-        } },
-      ];
-    }
-
-    function aiRunTranslate() {
-      const sel = area.value.slice(area.selectionStart, area.selectionEnd);
-      const cjk = (sel.match(/[\u4e00-\u9fff]/g) || []).length;
-      const instr = cjk * 2 >= sel.length
-        ? 'Translate the following text into natural English. Output only the translation.'
-        : '请把下面的文本翻译成通顺的中文，只输出译文。';
-      aiRun(instr);
-    }
-
-    async function aiRun(instruction) {
-      if (aiBusy) return;
-      if (!ai.ready()) { aiGuide(); return; }
-      const original = area.value.slice(area.selectionStart, area.selectionEnd);
-      if (!original) return;
-      aiBusy = true;
-      try {
-        const r = await ai.chat([
-          { role: 'system', content: '你是 NovaOS 编辑器助手。只输出处理后的正文本身，不要任何解释，不要代码围栏。' },
-          { role: 'user', content: `${instruction}\n\n<context>${original}</context>` },
-        ], { stream: false, appId: 'editor', temperature: 0.4 });
-        const ok = await showDiffConfirm({ title: 'AI 修改预览', original, updated: r.text.trim() });
-        if (ok) {
-          area.setRangeText(r.text.trim(), area.selectionStart, area.selectionEnd, 'end');
-          bump();
-          area.focus();
-        }
-      } catch (e) {
-        modal.alert({ title: 'AI 调用失败', message: String(e?.message || e) });
-      } finally {
-        aiBusy = false;
-      }
-    }
-
     /* ---------- 文件操作 ---------- */
-    async function load() {
-      if (!path) return;
+    async function saveTab(tab) {
+      if (!tab) return false;
+      if (tab.id === activeId) tab.value = area.value;
+      if (!tab.path) return saveAsTab(tab);
       try {
-        area.value = await vfs.read(path);
-        dirty = false;
-        syncTitle(); updateGutter(); updateStatus(); renderHl();
-      } catch (e) {
-        modal.alert({ title: '打开失败', message: e.message });
-      }
-    }
-    async function save() {
-      if (!path) return saveAs();
-      try {
-        await vfs.write(path, area.value);
-        await history.record(path, area.value);
-        dirty = false;
-        syncTitle(); updateStatus();
+        await vfs.write(tab.path, tab.value);
+        await history.record(tab.path, tab.value);
+        tab.saved = tab.value;
+        if (tab.id === activeId) { renderTabs(); syncTitle(); updateStatus(); }
+        scheduleSession();
         return true;
       } catch (e) { modal.alert({ title: '保存失败', message: e.message }); return false; }
     }
-    async function saveAs() {
-      const def = `${users.homeOf()}/文档/未命名.txt`;
-      const p = await modal.prompt({ title: '另存为', label: '保存路径', value: path || def, okText: '保存' });
+    async function saveAsTab(tab) {
+      if (!tab) return false;
+      tab.value = tab.id === activeId ? area.value : tab.value;
+      const def = tab.path || `${users.homeOf()}/文档/${tab.path ? basename(tab.path) : '未命名'}.txt`;
+      const p = await modal.prompt({ title: '另存为', label: '保存路径', value: def, okText: '保存' });
       if (!p) return false;
       try {
-        await vfs.write(p, area.value);
-        await history.record(p, area.value);
-        setPath(p);
-        dirty = false;
-        syncTitle(); updateStatus(); renderHl();
+        await vfs.write(p, tab.value);
+        await history.record(p, tab.value);
+        tab.path = p; tab.saved = tab.value; tab.untitled = 0;
+        if (tab.id === activeId) { lang = langOf(p); renderTabs(); syncTitle(); updateGutter(); renderHl(); updateStatus(); }
+        else renderTabs();
+        scheduleSession();
         return true;
       } catch (e) { modal.alert({ title: '保存失败', message: e.message }); return false; }
     }
+    const saveActive = () => saveTab(curTab());
+    const saveAsActive = () => saveAsTab(curTab());
     async function pickFile() {
-      /* 统一文件选择器：最近文件 + 目录浏览 + 可编辑路径，空目录也能换地方找 */
       return pickTextFile({
         title: '打开文件',
         accept: ['text/', 'txt', 'md', 'markdown', 'json', 'js', 'mjs', 'css', 'html', 'htm', 'csv', 'log', 'ini', 'xml', 'yml', 'yaml'],
         startDir: `${users.homeOf()}/文档`,
       });
     }
-
-    btnNew.addEventListener('click', async () => {
-      if (dirty && !await modal.confirm({ title: '新建', message: '当前内容未保存，确定放弃并新建？', danger: true })) return;
-      area.value = ''; setPath(null); dirty = false;
-      syncTitle(); updateGutter(); updateStatus(); renderHl();
-    });
-    btnOpen.addEventListener('click', async () => {
-      if (dirty && !await modal.confirm({ title: '打开', message: '当前内容未保存，确定放弃？', danger: true })) return;
-      const p = await pickFile();
-      if (p) { setPath(p); await load(); }
-    });
-    btnSave.addEventListener('click', save);
-    btnSaveAs.addEventListener('click', saveAs);
-    btnFind.addEventListener('click', () => { findBar.hidden = !findBar.hidden; if (!findBar.hidden) findInput.focus(); });
-
     /* ---------- 查找替换 ---------- */
+    function countMatches() {
+      const q = findInput.value;
+      if (!q) { findCount.textContent = ''; return 0; }
+      let n = 0, from = 0;
+      for (;;) {
+        const at = area.value.indexOf(q, from);
+        if (at < 0) break;
+        n++; from = at + Math.max(1, q.length);
+      }
+      findCount.textContent = n ? `${n} 处` : '无匹配';
+      return n;
+    }
     function findNext() {
       const q = findInput.value;
+      countMatches();
       if (!q) return;
       const start = area.selectionEnd;
       let idx = area.value.indexOf(q, start);
@@ -396,8 +397,7 @@ export default {
     function replaceOne() {
       const q = findInput.value, r = repInput.value;
       if (!q) return;
-      const sel = area.value.slice(area.selectionStart, area.selectionEnd);
-      if (sel === q) {
+      if (area.value.slice(area.selectionStart, area.selectionEnd) === q) {
         area.setRangeText(r, area.selectionStart, area.selectionEnd, 'end');
         bump();
       }
@@ -408,46 +408,89 @@ export default {
       if (!q) return;
       area.value = area.value.split(q).join(r);
       bump();
+      countMatches();
     }
     for (const inp of [findInput, repInput]) {
+      inp.addEventListener('input', countMatches);
       inp.addEventListener('keydown', e => {
         if (e.key === 'Enter') { findNext(); return; }
         if (e.key === 'Escape') { findBar.hidden = true; area.focus(); }
       });
     }
-
-    /* ---------- 关闭保护 ---------- */
-    const onCloseRequest = async () => {
-      if (!dirty) return false;
-      const saveFirst = await modal.confirm({
-        title: '未保存的更改',
-        message: `“${path ? basename(path) : '未命名'}” 有未保存的修改，是否保存后关闭？`,
-        okText: '保存并关闭',
-        cancelText: '放弃修改',
-      });
-      if (saveFirst) return !(await save());
-      return false;
-    };
-
-    /* 初始化 */
-    if (path) load();
-    renderHl();
-    syncTitle(); updateGutter(); updateStatus();
-    setTimeout(() => area.focus(), 120);
-
-    /* aiContext：AI 侧边栏经 WM 向焦点应用查询的上下文钩子（docs/ai-design.md §5） */
-    function aiContext() {
-      const sel = area.value.slice(area.selectionStart, area.selectionEnd);
-      return {
-        kind: 'file',
-        title: path ? basename(path) : '未命名',
-        path: path || '',
-        selection: sel || '',
-        content: area.value.slice(0, AI_MAX_CHARS),
-      };
+    /* ---------- 转到行 ---------- */
+    async function gotoLinePrompt() {
+      const v = await modal.prompt({ title: '转到行', label: '行号', value: '1' });
+      const n = parseInt(v, 10);
+      if (!Number.isFinite(n) || n < 1) return;
+      const lines = area.value.split('\n');
+      const line = Math.min(n, lines.length);
+      let pos = 0;
+      for (let i = 1; i < line; i++) pos += lines[i - 1].length + 1;
+      area.focus();
+      area.setSelectionRange(pos, pos);
+      area.scrollTop = Math.max(0, (line - 1) * 21 - area.clientHeight / 3);
+      gutter.scrollTop = area.scrollTop;
+      updateStatus();
     }
-
-    /* onCloseRequest 必须在 api 对象上（process.kill 链读取 ctx.api.onCloseRequest） */
-    return { destroy() {}, onCloseRequest, aiContext };
+    /* ---------- 事件 ---------- */
+    btnAddTab.addEventListener('click', newBlankTab);
+    btnNew.addEventListener('click', newBlankTab);
+    btnOpen.addEventListener('click', async () => { const p = await pickFile(); if (p) openFile(p); });
+    btnSave.addEventListener('click', saveActive);
+    btnSaveAs.addEventListener('click', saveAsActive);
+    btnFind.addEventListener('click', () => { findBar.hidden = !findBar.hidden; if (!findBar.hidden) findInput.focus(); });
+    btnGoto.addEventListener('click', gotoLinePrompt);
+    area.addEventListener('keydown', e => {
+      const mod = e.ctrlKey || e.metaKey;
+      const key = String(e.key).toLowerCase();
+      if (mod && key === 's') { e.preventDefault(); if (e.shiftKey) saveAsActive(); else saveActive(); }
+      else if (mod && key === 'f') { e.preventDefault(); findBar.hidden = false; findInput.focus(); }
+      else if (mod && key === 'h') { e.preventDefault(); findBar.hidden = false; repInput.focus(); }
+      else if (mod && key === 'g') { e.preventDefault(); gotoLinePrompt(); }
+      else if (e.key === 'Tab') {
+        e.preventDefault();
+        area.setRangeText('    ', area.selectionStart, area.selectionEnd, 'end');
+        bump();
+      }
+    });
+    /* ---------- 初始化 ---------- */
+    const initial = addTab({ value: '', saved: '' });
+    activeId = initial.id;
+    applyActive(false);
+    if (args?.path) {
+      sessionReady = ownsSession;
+      openFile(args.path);
+    } else if (ownsSession) {
+      restoreSession().then(() => {
+        sessionReady = true;
+        persistSession();
+      });
+    }
+    setTimeout(() => area.focus(), 120);
+    return {
+      destroy() {
+        clearTimeout(sessionTimer);
+        typing.cancel();
+      },
+      async onCloseRequest() {
+        const dirty = tabs.filter(isDirtyTab);
+        if (!dirty.length) {
+          persistSession();
+          return false;
+        }
+        const action = await askUnsaved('未保存的更改', `${dirty.length} 个标签有未保存的修改。`);
+        if (action === 'cancel') return true;
+        if (action === 'discard') {
+          persistSession({ includeDirty: false });
+          return false;
+        }
+        for (const t of dirty) {
+          if (!(await saveTab(t))) return true;
+        }
+        persistSession();
+        return false;
+      },
+      aiContext() { return aiCtl.context(); },
+    };
   },
 };
