@@ -97,7 +97,7 @@ const { vfs } = await import('../src/system/services/fs.js');
 await vfs.init();
 const { settings } = await import('../src/system/services/settings.js');
 await settings.init();
-const { ai, AI_PROVIDERS, estimateTokens, contextBlock, parseToolCalls, firstBalancedJson, TOOL_SYSTEM_PROMPT, MAX_TOOL_ROUNDS, TOOL_MAX_CONTENT } = await import('../src/system/services/ai.js');
+const { ai, AI_PROVIDERS, estimateTokens, contextBlock, parseToolCalls, firstBalancedJson, TOOL_SYSTEM_PROMPT, MAX_TOOL_ROUNDS, TOOL_MAX_CONTENT, listToolCards } = await import('../src/system/services/ai.js');
 await ai.init();
 const { sanitizeBackupData } = await import('../src/system/services/backup.js');
 const { perms } = await import('../src/system/services/perms.js');
@@ -495,6 +495,215 @@ users.setCurrent(prevUser);
   check('toolSystemPrompt：声明 list_app_functions 与 app_call', promptApps.includes('list_app_functions') && promptApps.includes('"action":"app_call"') && promptApps.includes('"app":"calculator"'));
   const calc = (await import('../src/apps/calculator/ai.js')).default;
   check('应用 AI 方法：calculator 声明 press/set_expression/get_state', ['press', 'set_expression', 'get_state'].every(n => typeof calc?.methods?.[n]?.handler === 'function' && calc.methods[n].description));
+}
+
+/* ---- 沙箱用户应用的 AI 方法：清单来自探针，handler 经 SandboxHost 在 iframe 内执行 ---- */
+{
+  const { registry } = await import('../src/system/services/apps.js');
+  const { processMgr } = await import('../src/kernel/process.js');
+  const { wm } = await import('../src/system/services/wm.js');
+  const appFns = await import('../src/system/shell/aipanel/app-functions.js');
+  const app = {
+    id: 'ai-sbx', title: '沙箱 AI 方法', _user: true, _sandbox: true,
+    ai: {
+      summary: '沙箱应用语义方法',
+      methods: {
+        echo: { description: '回显文本', params: { text: '要回显的文本' }, returns: '回显结果' },
+        fail: { description: '抛错' },
+      },
+    },
+  };
+  registry.apps.set(app.id, app);
+  const calls = [];
+  const fakeWin = { pid: 9901, appId: app.id };
+  const fakeProc = {
+    pid: 9901, appId: app.id,
+    sandbox: {
+      async callAiMethod(method, args) {
+        calls.push([method, args]);
+        if (method === 'fail') throw new Error('boom');
+        return `echo:${args.text}`;
+      },
+    },
+  };
+  const origActive = wm.active, origAll = wm.allWindows, origList = processMgr.list;
+  wm.active = () => fakeWin;
+  wm.allWindows = () => [fakeWin];
+  processMgr.list = () => [fakeProc];
+  try {
+    const detail = await appFns.listAppFunctions('ai-sbx');
+    check('外部应用 AI 方法：list_app_functions 列出沙箱应用的方法与参数',
+      detail.ok && detail.summary.includes('echo(text)') && detail.summary.includes('参数 text') && detail.summary.includes('沙箱应用语义方法'), detail.summary);
+    const all = await appFns.listAppFunctions();
+    check('外部应用 AI 方法：总目录包含沙箱应用', all.ok && all.summary.includes('ai-sbx — 沙箱 AI 方法：echo(text)'), all.summary);
+    const r = await appFns.callAppFunction({ app: 'ai-sbx', method: 'echo', args: { text: 'hi' } });
+    check('外部应用 AI 方法：app_call 经 sandbox.callAiMethod 执行并格式化结果',
+      r.ok && r.summary.includes('echo:hi') && calls.length === 1 && calls[0][0] === 'echo' && calls[0][1].text === 'hi', r.summary);
+    const bad = await appFns.callAppFunction({ app: 'ai-sbx', method: 'fail' });
+    check('外部应用 AI 方法：沙箱异常回传为失败结果', !bad.ok && /boom/.test(bad.summary), bad.summary);
+    const nope = await appFns.callAppFunction({ app: 'ai-sbx', method: 'nope' });
+    check('外部应用 AI 方法：未声明方法被拒绝并列出可用方法', !nope.ok && nope.summary.includes('echo'), nope.summary);
+  } finally {
+    wm.active = origActive;
+    wm.allWindows = origAll;
+    processMgr.list = origList;
+    registry.apps.delete(app.id);
+  }
+}
+
+/* ---- AI 自动审批（ai.agent.autoApprove）：提示词 + 不点「执行」也会自动跑完一轮 ---- */
+{
+  const badThenGood = ['前言', '```nova-tool', '{无效', '```', '```nova-tool', '{"action":"list_windows"}', '```'].join('\n');
+  const cards = listToolCards(badThenGood);
+  check('listToolCards：无效块占用的序号不被跳过（与卡片渲染位置一致）',
+    cards.length === 1 && cards[0].index === 1 && cards[0].call.action === 'list_windows', JSON.stringify(cards));
+  check('listToolCards：多个合法块按出现顺序返回序号',
+    listToolCards('```nova-tool\n{"action":"list_apps"}\n```\n```nova-tool\n{"action":"list_windows"}\n```').map(x => x.index).join(',') === '0,1');
+  const pOff = toolSystemPrompt({ home: '/home/Alice' });
+  const pOn = toolSystemPrompt({ home: '/home/Alice', autoApprove: true });
+  check('toolSystemPrompt：默认未开启自动审批（仍逐次确认）', pOff.includes('「AI 自动审批」未开启'));
+  check('toolSystemPrompt：开启自动审批后提示模型会自动执行', pOn.includes('「AI 自动审批」已开启') && pOn.includes('直接写入'));
+  check('AI 自动审批默认关闭（ai.agent.autoApprove=false）', settings.get('ai.agent.autoApprove', null) === false);
+
+  const autoBack = settings.get('ai.agent.autoApprove', false);
+  const { autoApproveMethods } = await import('../src/system/shell/aipanel/auto-approve.js');
+  const ran = [];
+  const fake = Object.assign(Object.create(null), toolMethods, autoApproveMethods, {
+    _toolRun: null, _autoRun: null, _controller: null, _busy: false,
+    sessions: [], cur: 0, renderCount: 0, rounds: [],
+    renderMsgs() { this.renderCount++; },
+    setGenerating(on) { this._busy = !!on; },
+    async execTool(call) { ran.push(call.action); return { ok: true, summary: `ok:${call.action}` }; },
+    continueAfterTools() {
+      this.rounds.push(this._toolRun ? this._toolRun.results.map(x => x.action) : []);
+      this._toolRun = null;
+    },
+  });
+  const msg = { role: 'assistant', content: [
+    '我来查一下。',
+    '```nova-tool',
+    '{"action":"list_apps"}',
+    '```',
+    '```nova-tool',
+    '{"action":"list_windows"}',
+    '```',
+  ].join('\n') };
+  const ses = { messages: [msg] };
+  fake.sessions.push(ses);
+  settings.set('ai.agent.autoApprove', true);
+  fake._afterReply(ses, {}, 0);
+  for (let i = 0; i < 50 && fake.rounds.length === 0; i++) await new Promise(r => setTimeout(r, 5));
+  check('自动审批：不点「执行」也按卡片顺序执行整轮工具', ran.join(',') === 'list_apps,list_windows', ran.join(','));
+  check('自动审批：结果按卡片序号写入 msg.toolResults',
+    msg.toolResults?.[0]?.ok === true && msg.toolResults?.[1]?.ok === true && msg.toolResults[0].summary === 'ok:list_apps');
+  check('自动审批：本轮全部完成后自动汇总回传并进入续写（只续写一次）',
+    fake.rounds.length === 1 && fake.rounds[0].join(',') === 'list_apps,list_windows');
+  check('自动审批：执行期间保持 busy，结束后复位', fake._busy === false);
+
+  /* 同一张卡重复回调只执行一次（重渲染不会重复写文件/跑命令） */
+  await fake.onToolRun({ action: 'list_apps' }, { index: 0, msg });
+  check('自动审批：同一张卡不会重复执行', ran.length === 2);
+
+  /* 默认关闭：只登记待确认卡，不自动执行 */
+  ran.length = 0; fake.rounds.length = 0;
+  settings.set('ai.agent.autoApprove', false);
+  const msg2 = { role: 'assistant', content: '```nova-tool\n{"action":"list_apps"}\n```' };
+  const ses2 = { messages: [msg2] };
+  fake.sessions.push(ses2); fake.cur = 1; fake._toolRun = null; fake._autoRun = null; fake._busy = false;
+  fake._afterReply(ses2, {}, 0);
+  await new Promise(r => setTimeout(r, 20));
+  check('自动审批关闭：工具卡仍需手动「执行」，不会自动跑',
+    ran.length === 0 && fake._toolRun?.msg === msg2 && fake._busy === false);
+  settings.set('ai.agent.autoApprove', autoBack);
+  fake._toolRun = null;
+}
+
+/* ---- 自动审批全链路：真实 AiPanel 方法（假 DOM）：_streamReply → 自动执行 → 回传 → 续写 → 收尾 ---- */
+{
+  const { AiPanel } = await import('../src/system/shell/aipanel/panel.js');
+  const panel = new AiPanel();
+  Object.assign(panel, {
+    msgsEl: fakeEl('div'), sendBtn: fakeEl('button'), statusEl: fakeEl('button'),
+    root: fakeEl('div'), setupHint: fakeEl('div'), _stick: false,
+  });
+  const ses = { id: 's-auto-e2e', title: '自动审批', created: Date.now(), messages: [] };
+  panel.sessions = [ses]; panel.cur = 0;
+  const autoPrev = settings.get('ai.agent.autoApprove', false);
+  const oldChat = ai.chat;
+  const filePath = users.homeOf() + '/自动审批-e2e.md';
+  const payloads = [];
+  let calls = 0;
+  ai.chat = async (payload) => {
+    payloads.push(payload);
+    calls++;
+    if (calls === 1) {
+      return {
+        text: '好的\n```nova-tool\n' + JSON.stringify({ action: 'write_file', path: filePath, content: 'auto-ok' }) + '\n```',
+        model: 'mock-auto', inTokens: 3, outTokens: 4,
+      };
+    }
+    return { text: '已完成。', model: 'mock-auto', inTokens: 2, outTokens: 1 };
+  };
+  try {
+    settings.set('ai.agent.autoApprove', true);
+    panel._streamReply(ses, 0);
+    for (let i = 0; i < 400 && !(ses.messages.length >= 3 && !panel._busy); i++) await new Promise(r => setTimeout(r, 5));
+    check('自动审批全链路：模型回复 → 写入文件 → 结果回传 → 模型续写完成（2 次模型调用）',
+      calls === 2 && ses.messages.length === 3 && ses.messages[0]?.toolResults?.[0]?.ok === true, JSON.stringify(ses.messages.map(m => m.role)).slice(0, 200));
+    check('自动审批全链路：文件真实写入，无需点「执行」',
+      (await vfs.read(filePath).catch(() => '')) === 'auto-ok');
+    check('自动审批全链路：续写请求包含 [工具执行结果]，system prompt 声明自动审批已开启',
+      payloads[1]?.some(m => typeof m.content === 'string' && m.content.includes('[工具执行结果]'))
+      && (payloads[0]?.[0]?.content || '').includes('「AI 自动审批」已开启'));
+    check('自动审批全链路：结束后 busy=false、无残留 controller / 自动审批令牌',
+      panel._busy === false && panel._controller === null && panel._autoRun === null && panel._toolRun === null);
+    check('自动审批全链路：发送键由「停止」恢复为「发送」', panel.sendBtn.title === '发送');
+  } finally {
+    ai.chat = oldChat;
+    await vfs.rm(filePath, { toTrash: false }).catch(() => {});
+    settings.set('ai.agent.autoApprove', autoPrev);
+  }
+}
+
+/* ---- 自动审批执行中 / 停止：当前工具跑完后不再自动执行余下卡片，余下改回手动 ---- */
+{
+  const { AiPanel } = await import('../src/system/shell/aipanel/panel.js');
+  const panel = new AiPanel();
+  Object.assign(panel, {
+    msgsEl: fakeEl('div'), sendBtn: fakeEl('button'), statusEl: fakeEl('button'),
+    root: fakeEl('div'), setupHint: fakeEl('div'), _stick: false,
+  });
+  const msg = { role: 'assistant', content: [
+    '```nova-tool', '{"action":"list_apps"}', '```',
+    '```nova-tool', '{"action":"list_windows"}', '```',
+  ].join('\n') };
+  const ses = { messages: [msg] };
+  panel.sessions = [ses]; panel.cur = 0;
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const calls = [];
+  panel.execTool = async (call) => { calls.push(call.action); await gate; return { ok: true, summary: 'done:' + call.action }; };
+  let continued = 0;
+  panel.continueAfterTools = function () { continued++; this._toolRun = null; };
+  const autoSaved = settings.get('ai.agent.autoApprove', false);
+  try {
+    settings.set('ai.agent.autoApprove', true);
+    panel._afterReply(ses, {}, 0);
+    await new Promise(r => setTimeout(r, 10));
+    check('自动审批停止前：第一张卡开始执行，面板处于进行中状态',
+      calls.join(',') === 'list_apps' && panel._autoRun !== null && panel._busy === true);
+    panel.stop();
+    check('点「停止」：立即结束自动审批状态', panel._autoRun === null && panel._busy === false && panel._toolRun?.cancelled === true);
+    release();
+    await new Promise(r => setTimeout(r, 30));
+    check('点「停止」：当前工具完成后不再自动执行余下卡片', calls.join(',') === 'list_apps' && continued === 0);
+    check('点「停止」：第一张卡结果保留，第二张待手动确认',
+      msg.toolResults?.[0]?.ok === true && msg.toolResults?.[1] === undefined && panel._toolRun?.pending === 1);
+    await panel.onToolRun({ action: 'list_windows' }, { index: 1, msg, manual: true });
+    check('停止后手动执行余下卡片：全部处理后照常续写', calls.join(',') === 'list_apps,list_windows' && continued === 1);
+  } finally {
+    settings.set('ai.agent.autoApprove', autoSaved);
+  }
 }
 
 console.log(fail === 0 ? '\nAI 测试全部通过' : `\n${fail} 项失败`);

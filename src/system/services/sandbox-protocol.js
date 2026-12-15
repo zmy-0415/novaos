@@ -12,6 +12,8 @@ export const PROTOCOL = 1;
 export const PROBE_TIMEOUT = 5000;
 /** 关闭否决的最长等待：guest 不回即视为不否决（ms） */
 export const CLOSE_VETO_TIMEOUT = 800;
+/** AI 应用方法：等待应用启动 / 方法执行的上限（ms） */
+export const AI_CALL_TIMEOUT = 10000;
 /** 设置键名 / 值上限：防止 guest 用设置项把 IndexedDB 撑爆 */
 export const SETTING_KEY_MAX = 120;
 export const SETTING_VALUE_MAX = 1024 * 1024;
@@ -23,7 +25,7 @@ export const SURFACE = CAPABILITIES.ctxSurface;
 
 /** 沙箱内应用可回传给注册表的元数据字段（标量 + permissions 数组） */
 export const META_KEYS = ['id', 'title', 'version', 'description', 'author', 'icon', 'color',
-  'width', 'height', 'resizable', 'singleton', 'permissions'];
+  'width', 'height', 'resizable', 'singleton', 'permissions', 'ai'];
 
 export function settingPrefix(appId) { return `app.${appId}.`; }
 

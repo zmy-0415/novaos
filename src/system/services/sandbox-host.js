@@ -19,6 +19,9 @@ import {
   SURFACE, settingPrefix, appSettingsOf, channelOf, cloneable, sanitizeMeta,
 } from './sandbox-protocol.js';
 import { guestSrcdoc } from './sandbox-probe.js';
+import {
+  initSandboxAi, onSandboxStarted, onSandboxError, onSandboxAiRet, callSandboxAiMethod, disposeSandboxAi,
+} from './sandbox-ai.js';
 
 /* ---------------- host 桥（与传输方式解耦，便于测试注入假通道） ---------------- */
 export class SandboxHost {
@@ -39,6 +42,7 @@ export class SandboxHost {
     this.aiContextCache = null;
     this._pending = new Map();     // guest call id → resolve/reject
     this._vetoWaiters = new Map(); // host call id → resolve
+    initSandboxAi(this);
     this._ipcOffs = new Map();     // channel → off
     this._guarded = perms.ctxFor(app);
     this._granted = app?._user ? [...perms.grantedOf(app.id)] : ['*'];
@@ -81,10 +85,16 @@ export class SandboxHost {
   async receive(msg) {
     if (this.closed || !msg || msg.t !== 'nova') return;
     switch (msg.k) {
-      case 'started': this.hooks.onStarted?.(); break;
-      case 'error': this.hooks.onFailed?.(new Error(String(msg.message || '沙箱内异常').slice(0, 500))); break;
+      case 'started': onSandboxStarted(this); this.hooks.onStarted?.(); break;
+      case 'error': {
+        const err = new Error(String(msg.message || '沙箱内异常').slice(0, 500));
+        onSandboxError(this, err);
+        this.hooks.onFailed?.(err);
+        break;
+      }
       case 'context': this.aiContextCache = sanitizeMeta(msg.c); break;
       case 'log': console.log(`[${this.app.id}]`, String(msg.line).slice(0, 500)); break;
+      case 'ai-ret': onSandboxAiRet(this, msg); break;
       case 'veto': {
         const w = this._vetoWaiters.get(msg.id);
         if (w) { this._vetoWaiters.delete(msg.id); clearTimeout(w.timer); w.resolve(msg.v === true); }
@@ -140,6 +150,10 @@ export class SandboxHost {
       case 'win.requestClose':
         this.win?.requestClose?.();
         return true;
+      case 'screen.capture': {
+        if (!this._granted.includes('*') && !this._granted.includes('screenshot')) { const e = new Error('权限被拒绝：缺少「屏幕截图」授权。'); e.code = 'EPERM_PERMS'; e.perm = 'screenshot'; throw e; }
+        return (await import('./screenshot.js')).captureForWindow(this.win);
+      }
       case 'settings.set':
         return this._setSetting(a[0], a[1]);
       case 'ipc.emit': {
@@ -180,6 +194,9 @@ export class SandboxHost {
     return true;
   }
 
+  /** 调用沙箱应用声明的 AI 方法（在 iframe 内执行；桥实现见 sandbox-ai.js）。 */
+  callAiMethod(method, args = {}) { return callSandboxAiMethod(this, method, args); }
+
   /** 关闭窗口前的否决询问（与 realm 内应用同一语义） */
   requestClose() {
     if (this.closed) return Promise.resolve(false);
@@ -194,6 +211,7 @@ export class SandboxHost {
   dispose() {
     if (this.closed) return;
     this.closed = true;
+    disposeSandboxAi(this);
     for (const off of this._ipcOffs.values()) { try { off(); } catch { /* noop */ } }
     this._ipcOffs.clear();
     try { this._settingsOff?.(); } catch { /* noop */ }

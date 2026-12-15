@@ -5,7 +5,7 @@
  *   node tools/pack.mjs <应用目录> [-o 输出文件.napkg]
  *   node tools/pack.mjs --help
  *
- * 应用目录要求（见 docs/应用打包与分发.md）:
+ * 应用目录要求（见 docs/应用开发指南.md）:
  *   <dir>/app.json      清单（必需）
  *   <dir>/main.js       入口（清单 entry 指定，默认 main.js）
  *   <dir>/**            其余源码/资源（相对 import 会被系统加载器解析）

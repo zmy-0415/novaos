@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS = {
   'ai.providers': {},     // id → { endpoint, model, apiKey }（用户改写预设后落在这里）
   'ai.history': true,     // 会话历史默认保留
   'ai.privacyAcked': false,
+  'ai.agent.autoApprove': false,   // AI 面板工具自动审批（默认仍逐张确认）
   'ai.backupIncludeKeys': false,   // 导出备份是否包含 API Key（默认剥除）
 };
 

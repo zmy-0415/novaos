@@ -289,5 +289,47 @@ await vfs.write('/system/sbx-target.txt', '系统区内容');
   await vfs.rm(dir, { toTrash: false });
 }
 
+/* 9. 应用级 AI 方法：元数据留在宿主，handler 经 ai-call → ai-ret 在 guest 内执行 */
+{
+  const aiApp = {
+    id: 'sbx-ai', title: 'AI 方法沙箱', _user: true, permissions: [],
+    ai: {
+      summary: '测试应用',
+      methods: {
+        echo: { description: '回显', params: { text: '要回显的文本' }, returns: '回显文本' },
+      },
+    },
+  };
+  const { host, toGuest } = link({ app: aiApp, proc: { pid: 906 }, win: fakeWin });
+
+  const pending = host.callAiMethod('echo', { text: 'hi' });
+  await new Promise(r => setTimeout(r, 0));
+  check('AI 方法：等 guest 的 started 后再发 ai-call', !toGuest.some(m => m.k === 'ai-call'));
+
+  await host.receive({ t: 'nova', k: 'started' });
+  await new Promise(r => setTimeout(r, 0));
+  const call = toGuest.find(m => m.k === 'ai-call');
+  check('AI 方法：ai-call 带上方法与 args', !!call && call.method === 'echo' && call.args.text === 'hi');
+
+  await host.receive({ t: 'nova', k: 'ai-ret', id: call.id, ok: true, v: 'echo hi' });
+  check('AI 方法：ai-ret 解析为宿主可用的返回值', (await pending) === 'echo hi');
+
+  const unknownRejected = await host.callAiMethod('nope', {}).then(() => false, e => /未声明 AI 方法/.test(e.message));
+  check('AI 方法：未声明的名字在宿主侧拒绝，不进 guest', unknownRejected);
+
+  const pendingErr = host.callAiMethod('echo', { text: 'oops' });
+  await new Promise(r => setTimeout(r, 0));
+  const call2 = toGuest.filter(m => m.k === 'ai-call').pop();
+  await host.receive({ t: 'nova', k: 'ai-ret', id: call2.id, ok: false, error: 'boom' });
+  const errorReadable = await pendingErr.then(() => false, e => /boom/.test(e.message));
+  check('AI 方法：guest 抛错回到宿主为可读错误', errorReadable);
+
+  const pendingClose = host.callAiMethod('echo', { text: 'closing' });
+  await new Promise(r => setTimeout(r, 0));
+  host.dispose();
+  const closedRejected = await pendingClose.then(() => false, e => /已关闭/.test(e.message));
+  check('AI 方法：dispose 会拒绝等待中的调用', closedRejected);
+}
+
 console.log(fail === 0 ? '\nSANDBOX 测试全部通过' : `\n${fail} 项失败`);
 process.exit(fail === 0 ? 0 : 1);

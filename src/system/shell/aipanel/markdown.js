@@ -30,7 +30,12 @@ export function renderMarkdown(text, opts = {}) {
       const code = (nl >= 0 ? seg.slice(nl + 1) : seg).replace(/\n$/, '');
       /* 工具块：nova-tool 渲染为执行卡（需 onTool 回调）；已处理过的卡按序号回填结果，不再给按钮 */
       if (lang === 'nova-tool') {
-        root.append(buildToolCard(code, opts.onTool, { index: toolIdx, prev: opts.toolResults?.[toolIdx] }));
+        root.append(buildToolCard(code, opts.onTool, {
+          index: toolIdx,
+          prev: opts.toolResults?.[toolIdx],
+          auto: Boolean(opts.autoApprove),
+          running: opts.runningTool === toolIdx,
+        }));
         toolIdx++;
         continue;
       }

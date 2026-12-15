@@ -23,7 +23,7 @@ const net = createNet();
 import {
   TOOL_FENCE, MAX_TOOL_ROUNDS, TOOL_MAX_CALLS, TOOL_MAX_CONTENT,
   toolPathAllowed, checkToolPath, cleanToolPath, normalizeToolCall, parseToolJson,
-  toolSystemPrompt, TOOL_SYSTEM_PROMPT, firstBalancedJson, parseToolCalls,
+  toolSystemPrompt, TOOL_SYSTEM_PROMPT, firstBalancedJson, parseToolCalls, listToolCards,
 } from './ai-tools.js';
 
 /* 对外导出全部保留（名字与语义与拆分前一致）：上层与 tools/test_ai.mjs 按名取用 */
@@ -31,7 +31,7 @@ export { AI_PROVIDERS, estimateTokens, contextBlock };
 export {
   TOOL_FENCE, MAX_TOOL_ROUNDS, TOOL_MAX_CALLS, TOOL_MAX_CONTENT,
   toolPathAllowed, checkToolPath, cleanToolPath, normalizeToolCall, parseToolJson,
-  toolSystemPrompt, TOOL_SYSTEM_PROMPT, firstBalancedJson, parseToolCalls,
+  toolSystemPrompt, TOOL_SYSTEM_PROMPT, firstBalancedJson, parseToolCalls, listToolCards,
 };
 
 const RETRY_BACKOFF_MS = 1500;      // 429 / 网络错误自动重试 1 次

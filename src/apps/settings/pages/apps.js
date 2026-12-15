@@ -21,7 +21,7 @@ export default {
     page.append(section('应用管理', '用户应用在此管理：可安装 .napkg 应用包、把 .js 应用文件放进 /apps 目录，或拖入窗口自动安装。'));
     const installRow = el('div', { class: 'row', style: { gap: '8px', margin: '0 0 10px' } },
       el('button', { class: 'btn primary', text: '安装应用包…', onclick: () => pickPkgFile(ctx) }),
-      el('span', { class: 'hint', text: '选择本机的 .napkg 文件（打包规范见 docs/应用打包与分发.md）' }),
+      el('span', { class: 'hint', text: '选择本机的 .napkg 文件（打包规范见 docs/应用开发指南.md）' }),
     );
     page.append(installRow);
     const userApps = registry.list().filter(a => a._user);

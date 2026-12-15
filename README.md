@@ -19,6 +19,14 @@ node serve.mjs               # 零依赖静态服务器 http://127.0.0.1:8137
 
 首次进入：引导 → 登录（默认用户 `User`，密码为空）→ 桌面。
 
+## 开发文档与外部应用
+
+- **外部应用开发**：见 [docs/应用开发指南.md](docs/应用开发指南.md)。应用以 `.napkg` 安装并在沙箱 iframe 中运行，不 import 平台模块，系统能力只经 `ctx` 门面；指南包含清单、完整 `ctx` 参考、权限、样式、打包、安装与测试清单。
+- **可运行模板**：[docs/examples/hello-external/](docs/examples/hello-external/app.json)，复制改名后打包：
+  `node tools/pack.mjs .\docs\examples\hello-external -o .\hello-external-1.0.0.napkg`
+- **全部文档**：见 [docs/README.md](docs/README.md)（按外部开发者 / 平台贡献者分类）。
+- **内置应用贡献者**：先读 [docs/分层规则.md](docs/分层规则.md)（分层、模块预算与新增内置应用步骤）。
+
 ## 效率与快捷键
 
 - **开始菜单**：打开即聚焦搜索框，可直接输入应用名、文件名、文件内容，或系统操作/设置页关键词；
@@ -48,7 +56,7 @@ node serve.mjs               # 零依赖静态服务器 http://127.0.0.1:8137
 - **轻量表格**：区域拖选与 Shift 扩展、撤销 / 重做、列宽拖动并随文档保存、选区数值统计、公式栏、CSV 导入导出；计算模型、文档读写与历史栈拆分为 `lib/` 模块。
 - **设计白板**：撤销 / 重做、节点复制、缩放 / 适应内容（底部缩放条与 Ctrl + 滚轮）、选中节点的 8 向缩放手柄；PNG 导出与文件对话框移到 `lib/`。
 - **任务看板**：卡片支持子任务清单、进度条与完成统计，可直接在卡片上勾选；看板顶部汇总子任务完成数；子任务文本也参与搜索。
-- **AI 系统操作**：AI 面板新增窗口 / 虚拟桌面管理与通用应用界面自动化（`list_apps` / `list_windows` / `window` / `workspace` / `ui`），以及每个应用自己声明的语义方法（`list_app_functions` / `app_call`：33 个内置应用共 194 个方法）；每个动作仍需在确认卡上点「执行」。详见 [docs/AI系统操作.md](docs/AI系统操作.md)。
+- **AI 系统操作**：AI 面板新增窗口 / 虚拟桌面管理与通用应用界面自动化（`list_apps` / `list_windows` / `window` / `workspace` / `ui`），以及每个应用自己声明的语义方法（`list_app_functions` / `app_call`：33 个内置应用共 194 个方法；外部 `.napkg` 也可在入口 `ai.methods` 中暴露方法，handler 在沙箱内执行）；默认每个动作需在确认卡上点「执行」，也可在 设置 → AI 服务 或 AI 面板顶部开启「自动审批」后自动执行。详见 [docs/AI系统操作.md](docs/AI系统操作.md) 与 [docs/应用开发指南.md](docs/应用开发指南.md)。
 - **代码工作台**：见 [docs/代码工作台.md](docs/代码工作台.md)。新增项目文件索引（Ctrl+P 覆盖真实宿主项目）、资源管理器头部操作与项目文件筛选、带方向键的快速打开、可折叠底部终端、可拖动分栏、保存全部 / 重新打开关闭标签、欢迎页行动按钮；同时扩展 Java / Kotlin / Python / SQL / Shell / YAML / Vue 语法高亮。
 
 ## 开发辅助应用
@@ -71,7 +79,7 @@ node serve.mjs               # 零依赖静态服务器 http://127.0.0.1:8137
 ## 架构
 
 ```
-L4 软件层  apps/            33 个内置应用 + 第三方 .napkg（只 import system/sdk）
+L4 软件层  apps/            33 个内置应用（只 import system/sdk） + 第三方 .napkg（沙箱 iframe，只经 ctx）
 L3 系统层  system/          服务 · 外壳 · SDK · 能力表 · 启动管线
 L2 驱动层  driver/          IndexedDB / OPFS / WebAudio / 剪贴板 / 内存降级
 L1 内核层  kernel/          进程 · VFS · 事件 · 路径 · 认证 · cron（无宿主 API）
@@ -129,7 +137,8 @@ node tools/arch-scan.mjs    # 架构报告（加 --root .. 扫描旧实现做对
 ```
 nova2/
 ├─ index.html  manifest.webmanifest  sw.js  serve.mjs  start.bat
-├─ docs/       架构设计.md · 迁移记录.md · 分层规则.md · 设计规范.md · 开发辅助应用.md · 开发运行工具.md · 代码工作台.md · 性能优化.md · AI系统操作.md
+├─ docs/       README.md · 应用开发指南.md · 架构设计.md · 迁移记录.md · 分层规则.md · 设计规范.md · 开发辅助应用.md · 开发运行工具.md · 代码工作台.md · 性能优化.md · AI系统操作.md
+│  └─ examples/hello-external/   可直接打包的外部应用模板（app.json · main.js · style.css · icon.svg）
 ├─ src/        kernel/ driver/ system/ apps/ styles/ main.js
 └─ tools/      check.mjs · test_arch.mjs · test_kernel.mjs · test_boot.mjs · lib/ · harness/
 ```

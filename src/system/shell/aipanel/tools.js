@@ -1,14 +1,14 @@
 /* AI 面板：Agent 工具（docs/ai-design.md §11，v1）
  * 两块内容：
  *   1. 执行卡渲染 —— 把 nova-tool 块变成「AI 请求…」卡片（预览 + 执行/忽略按钮）；
- *   2. 工具执行 —— 所有工具（含只读）都经用户点「执行」才生效，整轮处理完自动回传结果续写。
+ *   2. 工具执行 —— 默认每张卡经用户点「执行」才生效；开启「AI 自动审批」后自动顺次执行。
  */
 import { el, dirname } from '../../sdk/dom.js';
 import { ipc } from '../../../kernel/bus.js';
 import { vfs } from '../../services/fs.js';
 import { users } from '../../services/users.js';
 import { settings } from '../../services/settings.js';
-import { MAX_TOOL_ROUNDS, TOOL_MAX_CONTENT, checkToolPath, normalizeToolCall, parseToolJson } from '../../services/ai.js';
+import { MAX_TOOL_ROUNDS, TOOL_MAX_CONTENT, checkToolPath, normalizeToolCall, parseToolJson, listToolCards } from '../../services/ai.js';
 import { modal } from '../../sdk/modal.js';
 import { notify } from '../../services/notify.js';
 import { wm } from '../../services/wm.js';
@@ -56,10 +56,14 @@ export function buildToolCard(codeJson, onTool, meta = {}) {
   };
   if (meta.prev) {
     resultEl.textContent = `${meta.prev.ok ? '✅' : '❌'} ${meta.prev.summary || ''}`;
+  } else if (meta.auto && typeof onTool === 'function') {
+    btns.append(el('span', { class: 'hint', text: meta.running ? '⚡ 自动审批 · 正在执行…' : '⚡ 自动审批 · 等待自动执行…' }));
+  } else if (meta.running && typeof onTool === 'function') {
+    btns.append(el('span', { class: 'hint', text: '正在执行…' }));
   } else if (typeof onTool === 'function') {
     const run = async (extra) => {
       for (const b of btns.children) b.disabled = true;   // 执行期间不允许再点「忽略」，否则同一张卡会被处理两次
-      try { finish(await onTool(call, { index: meta.index, ...extra })); }
+      try { finish(await onTool(call, { index: meta.index, manual: true, ...extra })); }
       catch (e) { finish({ ok: false, summary: String(e?.message || e) }); }
     };
     const btnRun = el('button', {
@@ -89,15 +93,7 @@ export function buildToolCard(codeJson, onTool, meta = {}) {
 
 /** 消息里可执行的工具卡数量（分块规则与 renderMarkdown 一致，非法块不计入） */
 export function countToolCards(text) {
-  const parts = String(text ?? '').split('```');
-  let n = 0;
-  for (let i = 1; i < parts.length; i += 2) {
-    const seg = parts[i];
-    const nl = seg.indexOf('\n');
-    if ((nl >= 0 ? seg.slice(0, nl) : seg).trim() !== 'nova-tool') continue;
-    if (normalizeToolCall(parseToolJson(nl >= 0 ? seg.slice(nl + 1) : seg))) n++;
-  }
-  return n;
+  return listToolCards(text).length;
 }
 
 export const toolMethods = {
@@ -214,24 +210,37 @@ export const toolMethods = {
   /** 一轮回复结束后：登记本轮工具卡（全部「执行/忽略」后自动回传结果续写） */
   _afterReply(s, r, round) {
     const msg = s.messages[s.messages.length - 1];
-    const total = msg ? countToolCards(msg.content) : 0;
-    if (!total || round >= MAX_TOOL_ROUNDS) return;
-    /* 所有工具（含只读）都需用户在卡片上点「执行」；全部处理完后回传结果并续写 */
-    this._toolRun = { s, msg, round, pending: total, results: [] };
+    const cards = msg ? listToolCards(msg.content) : [];
+    if (!cards.length || round >= MAX_TOOL_ROUNDS) return;
+    /* 默认每张工具卡都需用户点「执行」；开启「AI 自动审批」后由 _autoRunTools 依次执行 */
+    const run = this._toolRun = { s, msg, round, pending: cards.length, results: [], running: null, cancelled: false };
     this.renderMsgs();
+    /* 用户已切到别的会话时不替旧会话偷偷执行；切回来仍是待确认卡 */
+    if (this.autoApproveEnabled() && this.sessions[this.cur] === s) this._autoRunTools(run);
   },
 
   /** 工具卡「执行/忽略」回调：真实执行（忽略则只登记）+ 计入本轮结果；全部处理完则自动续写 */
   async onToolRun(call, o = {}) {
+    const msg = o.msg;
+    const prior = msg?.toolResults?.[o.index];
+    if (prior) return prior;   // 同一张卡只执行一次：重渲染/重复回调不会重复写文件或执行命令
     const res = o.skip
       ? { ok: false, summary: '已忽略（已告知 AI 不执行）' }
       : await this.execTool(call);
-    const msg = o.msg;
     if (msg) (msg.toolResults || (msg.toolResults = []))[o.index] = { ok: res.ok, summary: res.summary };
     const run = this._toolRun;
     if (run && run.msg === msg && run.pending > 0) {
       run.results.push({ action: call.action, ok: res.ok, summary: res.summary });
-      if (--run.pending === 0) this.continueAfterTools();
+      if (--run.pending === 0) {
+        if (run.cancelled && !o.manual) {
+          /* 自动审批被「停止」：结果已记下，但不再自动续写 */
+          if (this._toolRun === run) this._toolRun = null;
+          this.renderMsgs();
+          if (typeof this.setGenerating === 'function') this.setGenerating(false);
+        } else {
+          this.continueAfterTools();
+        }
+      }
     }
     return res;
   },

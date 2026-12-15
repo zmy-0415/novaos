@@ -1,7 +1,6 @@
 /* NovaOS 系统层 —— 用户应用加载器
- * 只负责"加载"：扫描 /apps、解析应用包清单、预拼接用户模块图、沙箱探针回读元数据。
- * 注册表状态（apps / _userFiles / errors）由 AppRegistry 持有并传入；这里不需要任何
- * 指向软件层的 import —— 应用清单依然只在 apps/catalog.js。
+ * 只负责"加载"：扫描 /apps、解析应用包清单、预拼接模块图、沙箱探针回读元数据。
+ * 注册表状态由 AppRegistry 持有并传入；这里不需要指向软件层的 import，应用清单只在 apps/catalog.js。
  */
 import { vfs } from './fs.js';
 import { notify } from './notify.js';
@@ -10,7 +9,6 @@ import { validateManifest, MANIFEST_NAME } from './pkgmanifest.js';
 import { registerAppIcon, sanitizeSvgIcon } from '../sdk/icons.js';
 import { sandbox } from './sandbox.js';
 import { basename } from '../sdk/dom.js';
-
 export const USER_APPS_DIR = '/apps';
 export const USER_SCAN_DELAY = 800;   // vfs-change 防抖
 
@@ -44,14 +42,11 @@ function maskComments(src) {
   }
   return chars.join('');
 }
-
 /**
- * 扫描 /apps，支持两种形态（代码一律在沙箱 iframe 内执行，见 services/sandbox.js）：
+ * 扫描 /apps（代码一律在沙箱 iframe 内执行，见 services/sandbox.js）：
  * 1. 单文件 /apps/xxx.js：沙箱探针回读元数据，要求自包含；
- * 2. 目录包 /apps/<包名>/app.json + 入口 main.js（.napkg 解包后即此形态），
- *    元数据取自清单，代码在 launch 时按依赖图预拼接（相对 import → data: URL）后注入沙箱。
- * 系统模块不可导入；permissions 在此归一化，授权在 launch 时进行；
- * 无 iframe 能力的环境（Node 测试桩）退回旧的 realm 内加载。
+ * 2. 目录包 /apps/<包名>/app.json + 入口：元数据取自清单，launch 时按依赖图预拼接后注入沙箱。
+ * 系统模块不可导入；permissions 在此归一化，授权在 launch 时进行；无 iframe 的 Node 桩退回旧 realm 加载。
  */
 export async function loadUserApps(reg) {
   if (!(await vfs.stat(USER_APPS_DIR))) return;
@@ -109,7 +104,7 @@ export async function loadUserApps(reg) {
   }
 }
 
-/** 目录形态应用包：/apps/<目录>/app.json（见 docs/应用打包与分发.md） */
+/** 目录形态应用包：/apps/<目录>/app.json（见 docs/应用开发指南.md） */
 export async function loadPackage(reg, dirNode, seen) {
   const pkgDir = `${USER_APPS_DIR}/${dirNode.name}`;
   const manifestPath = `${pkgDir}/${MANIFEST_NAME}`;
@@ -125,6 +120,10 @@ export async function loadPackage(reg, dirNode, seen) {
     const manifest = validateManifest(JSON.parse(await vfs.read(manifestPath)));
     const entryPath = `${pkgDir}/${manifest.entry}`;
     if (!vfs.stat(entryPath)) throw new Error(`入口文件缺失: ${manifest.entry}`);
+    /* 浏览器：隐藏沙箱探针读取元数据（含 ai 方法清单），handler 不回到宿主；Node 桩无 iframe。 */
+    const probeMeta = sandbox.supported()
+      ? await sandbox.probe({ code: toDataUrl(await bundlePackageModule(pkgDir, manifest.entry)), idHint: manifest.id })
+      : null;
     const declared = perms.normalize(manifest.permissions || []);
 
     const entry = {
@@ -136,6 +135,7 @@ export async function loadPackage(reg, dirNode, seen) {
       width: manifest.window.width, height: manifest.window.height,
       resizable: manifest.window.resizable,
       singleton: manifest.window.singleton,
+      ai: probeMeta?.ai || null,
       _user: true,
       _pkg: pkgDir,
       _entry: manifest.entry,
@@ -203,7 +203,7 @@ export function applyPackageIcon(manifest, pkgDir) {
 
 /**
  * 用户代码模块图预拼接：相对 import 递归解析为 data: URL（浏览器按 URL 缓存模块，天然去重）。
- * 沙箱化后的硬约束（见 docs/应用打包与分发.md）：
+ * 沙箱化后的硬约束（见 docs/应用开发指南.md）：
  * - 包外/系统模块一律不可导入（绝对路径 /src/... 直接拒绝）——系统能力只经 ctx 门面下发；
  * - 不支持循环导入；动态 import 需字面量相对路径。
  */

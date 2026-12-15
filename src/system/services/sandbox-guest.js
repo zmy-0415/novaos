@@ -10,6 +10,8 @@ const pending = new Map();
 const ipcHandlers = new Map();   // channel -> Set<fn>
 const layoutHandlers = new Set();
 let api = null;
+let activeCtx = null;
+let appDef = null;
 let cfg = null;                  // init 载荷
 const store = new Map();
 
@@ -78,6 +80,7 @@ function buildCtx() {
     notify: surface.notify,
     sound: surface.sound,
     clipboard: surface.clipboard,
+    screen: surface.screen,
     net: { fetch: (url, opts) => fetchViaHost(String(url), plainFetchOpts(opts)) },
     ai: surface.ai,
     settings: {
@@ -146,6 +149,48 @@ function applyTheme(p) {
   document.documentElement.style.setProperty('--accent', p.accent || '#4cc2ff');
 }
 
+/* ---------------- 应用级 AI 方法（list_app_functions / app_call） ---------------- */
+/** 只回传 AI 方法清单的元数据；handler 永远留在沙箱内。 */
+function aiSchemaOf(def) {
+  const ai = def?.ai, methods = ai?.methods;
+  if (!ai || typeof ai !== 'object' || !methods || typeof methods !== 'object') return null;
+  const blocked = new Set(['__proto__', 'prototype', 'constructor']);
+  const out = { summary: typeof ai.summary === 'string' ? ai.summary.slice(0, 300) : '', methods: {} };
+  for (const [name, m] of Object.entries(methods)) {
+    if (Object.keys(out.methods).length >= 24) break;
+    if (!/^[A-Za-z_$][A-Za-z0-9_$]{0,39}$/.test(name) || blocked.has(name)) continue;
+    if (!m || typeof m !== 'object' || typeof m.handler !== 'function') continue;
+    const item = {
+      description: typeof m.description === 'string' ? m.description.slice(0, 500) : '',
+      returns: typeof m.returns === 'string' ? m.returns.slice(0, 300) : '',
+    };
+    const p = m.params;
+    if (p && typeof p === 'object' && !Array.isArray(p)) {
+      item.params = {};
+      for (const k of Object.keys(p).slice(0, 20)) if (!blocked.has(k)) item.params[String(k).slice(0, 60)] = String(p[k]).slice(0, 300);
+    }
+    out.methods[name] = item;
+  }
+  return Object.keys(out.methods).length ? out : null;
+}
+/** 返回值转成可跨 postMessage 的 JSON 数据，避免返回 DOM/函数/循环引用。 */
+function aiSafeValue(v) {
+  if (v === undefined) return null;
+  try { const json = JSON.stringify(v); return json === undefined ? null : JSON.parse(json); }
+  catch { return String(v); }
+}
+async function answerAiCall(id, method, args) {
+  try {
+    const methods = appDef?.ai?.methods, name = String(method || '');
+    const def = methods && Object.prototype.hasOwnProperty.call(methods, name) ? methods[name] : null;
+    if (!def || typeof def.handler !== 'function') throw new Error(`应用未声明 AI 方法: ${name}`);
+    const value = await def.handler({ args: args && typeof args === 'object' ? args : {}, ctx: activeCtx, api });
+    post({ k: 'ai-ret', id, ok: true, v: aiSafeValue(value) });
+  } catch (e) {
+    post({ k: 'ai-ret', id, ok: false, error: String(e?.message || e).slice(0, 400) });
+  }
+}
+
 /* ---------------- 消息循环 ---------------- */
 
 addEventListener('message', (e) => {
@@ -177,6 +222,7 @@ addEventListener('message', (e) => {
     case 'theme': applyTheme(d.p); break;
     case 'layout': for (const fn of [...layoutHandlers]) { try { fn(); } catch { /* noop */ } } break;
     case 'close-request': answerVeto(d.id); break;
+    case 'ai-call': answerAiCall(d.id, d.method, d.args); break;
     case 'shutdown': teardown(); break;
     default: break;
   }
@@ -198,6 +244,8 @@ function answerVeto(id) {
 function teardown() {
   try { api?.destroy?.(); } catch (e) { console.warn('[nova] destroy', e); }
   api = null;
+  activeCtx = null;
+  appDef = null;
   ipcHandlers.clear();
   layoutHandlers.clear();
 }
@@ -208,13 +256,17 @@ async function start(d) {
   for (const [k, v] of Object.entries(d.store || {})) store.set(k, v);
   if (d.mode === 'probe') return probeModule(d.code);
   const ctx = buildCtx();
+  activeCtx = ctx;
   try {
     const mod = await import(d.code);
     const def = mod?.default;
     if (!def?.id || typeof def.setup !== 'function') throw new Error('应用模块缺少 default 导出或 setup()');
+    appDef = def;
     api = (await def.setup(ctx)) || {};
     post({ k: 'started' });
   } catch (e) {
+    appDef = null;
+    api = null;
     post({ k: 'error', message: String(e?.message || e) });
   }
 }
@@ -228,11 +280,13 @@ async function probeModule(code) {
     const meta = {};
     for (const k of ['id', 'title', 'version', 'description', 'author', 'icon', 'color', 'width', 'height', 'resizable', 'singleton', 'permissions']) {
       const v = def[k];
-      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') meta[k] = v;
-      else if (Array.isArray(v) && v.every(x => typeof x === 'string')) meta[k] = v;
-    }
-    if (!meta.id) throw new Error('default 导出缺少 id');
-    post({ k: 'meta', meta });
+    if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') meta[k] = v;
+    else if (Array.isArray(v) && v.every(x => typeof x === 'string')) meta[k] = v;
+  }
+  if (!meta.id) throw new Error('default 导出缺少 id');
+  const ai = aiSchemaOf(def);
+  if (ai) meta.ai = ai;
+  post({ k: 'meta', meta });
   } catch (e) {
     post({ k: 'error', message: String(e?.message || e) });
   }

@@ -1,5 +1,6 @@
 /* AI 面板：骨架 + init + 事件绑定 + 发送主流程
- * 分片：markdown.js（Markdown/代码块）· tools.js（工具卡与执行）· stream.js（消息流/流式/中止）
+ * 分片：markdown.js（Markdown/代码块）· tools.js（工具卡与执行）· auto-approve.js（自动审批）
+ *       · stream.js（消息流/流式/中止）
  *       · usage.js（用量状态条）· session.js（会话列表与持久化）
  * 注意：DOM 只在方法内部访问（模块顶层不碰 document），因此 Node 里可直接 import 不报错。
  */
@@ -9,11 +10,13 @@ import { ipc } from '../../../kernel/bus.js';
 import { settings } from '../../services/settings.js';
 import { ai } from '../../services/ai.js';
 import { wm } from '../../services/wm.js';
+import { notify } from '../../services/notify.js';
 import { processMgr } from '../../../kernel/process.js';
 import { streamMethods } from './stream.js';
 import { toolMethods } from './tools.js';
 import { usageMethods } from './usage.js';
 import { sessionMethods } from './session.js';
+import { autoApproveMethods } from './auto-approve.js';
 
 export class AiPanel {
   constructor() {
@@ -39,7 +42,18 @@ export class AiPanel {
     this.btnListEl = btnList;
     const btnClear = el('button', { class: 'ai-hbtn', title: '清空当前会话', html: icon('trash', 13) });
     btnClear.addEventListener('click', () => this.clearCurrent());
-    const head = el('div', { class: 'ai-head' }, btnNew, btnList, el('span', { class: 'grow' }), btnClear);
+    /* 自动审批快捷开关：与 设置 → AI 服务 的开关共用 ai.agent.autoApprove */
+    this.autoBtn = el('button', { class: 'ai-hbtn ai-auto-btn', title: '自动审批', 'aria-pressed': 'false' });
+    this.autoBtn.addEventListener('click', () => {
+      const next = !settings.get('ai.agent.autoApprove', false);
+      settings.set('ai.agent.autoApprove', next);
+      notify.push({
+        title: next ? 'AI 自动审批已开启' : 'AI 自动审批已关闭',
+        body: next ? '工具调用会自动执行，不再逐次弹出确认卡。' : '工具调用恢复为逐次确认。',
+        icon: 'sparkle', source: 'AI 助手',
+      });
+    });
+    const head = el('div', { class: 'ai-head' }, btnNew, btnList, el('span', { class: 'grow' }), this.autoBtn, btnClear);
 
     /* -- 上下文 pills -- */
     this.pillsEl = el('div', { class: 'ai-pills', hidden: true });
@@ -83,6 +97,18 @@ export class AiPanel {
     ipc.on('shell/close-popups', () => this.close());
     ipc.on('sys/ai-usage', () => this.renderStatus());
     ipc.on('sys/ai-status', () => this.renderStatus());
+    ipc.on('sys/settings', (p) => {
+      if (!p || p.key !== 'ai.agent.autoApprove') return;
+      this.renderAutoBtn();
+      this.renderStatus();
+      if (p.value === true) {
+        /* 已停在一轮待确认的工具卡上时，打开开关即自动继续执行 */
+        const run = this._toolRun;
+        if (run && !this._autoRun && this.sessions[this.cur] === run.s) this._autoRunTools(run);
+      } else if (this._toolRun) {
+        this.renderMsgs();
+      }
+    });
     ipc.on('sys/session', ({ action }) => {
       if (action === 'logout' || action === 'restart' || action === 'shutdown') { this.close(); this.burn(); }
     });
@@ -219,4 +245,4 @@ export class AiPanel {
 }
 
 /* 其余能力按职责分片，挂到同一个原型上（子模块只导出方法集合，不反向 import 本文件，避免静态环） */
-Object.assign(AiPanel.prototype, streamMethods, toolMethods, usageMethods, sessionMethods);
+Object.assign(AiPanel.prototype, streamMethods, toolMethods, autoApproveMethods, usageMethods, sessionMethods);

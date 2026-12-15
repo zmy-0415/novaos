@@ -394,6 +394,11 @@ html[data-theme="light"] #boot-screen {
   padding: 5px 8px; border-radius: 7px; font-size: 12px; color: var(--text-2);
 }
 .ai-hbtn:hover { background: var(--bg-card-hover); color: var(--text); }
+.ai-auto-btn { white-space: nowrap; }
+.ai-auto-btn.on {
+  color: var(--accent); font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
 .ai-sess { max-width: 200px; }
 .ai-sess-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-pills { display: flex; gap: 6px; padding: 8px 10px 0; flex-wrap: wrap; }

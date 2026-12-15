@@ -21,6 +21,7 @@ export const PERMISSIONS = {
   'clipboard': { label: '剪贴板', desc: '读写系统剪贴板文本' },
   'notify': { label: '系统通知', desc: '弹出系统通知（Toast / 通知中心）' },
   'ai': { label: 'AI 调用', desc: '使用您配置的 AI 服务发起请求（将消耗您的 API 额度）' },
+  'screenshot': { label: '屏幕截图', desc: '截取 NovaOS 当前画面（浏览器会要求您确认共享此标签页）' },
   'host': { label: '本机文件', desc: '读写挂载到 /mnt 的本机目录（真实磁盘上的文件）' },
 };
 
@@ -33,6 +34,7 @@ export const CTX_SURFACE = {
   notify: ['push'],
   sound: ['tone', 'notify', 'error', 'click'],
   clipboard: ['writeText', 'readText'],
+  screen: ['capture'],
   net: ['fetch'],
   ai: ['chat', 'ready', 'active'],
   win: ['setTitle', 'requestClose'],
@@ -51,6 +53,7 @@ export const METHOD_PERMISSION = {
   'notify.push': 'notify',
   'sound.tone': 'sound', 'sound.notify': 'sound', 'sound.error': 'sound', 'sound.click': 'sound',
   'clipboard.writeText': 'clipboard', 'clipboard.readText': 'clipboard',
+  'screen.capture': 'screenshot',
   'net.fetch': 'net',
   'ai.chat': 'ai', 'ai.ready': 'ai', 'ai.active': 'ai',
 };

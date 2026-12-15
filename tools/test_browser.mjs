@@ -70,7 +70,12 @@ try {
 
   /* 沙箱应用：写包 → 扫描 → 启动 → 断言 iframe 与 RPC 往返 */
   const guest = [
-    "export default {", "  id: 'smoke-sbx',", "  title: '冒烟沙箱',", "  async setup(ctx) {",
+    "export default {", "  id: 'smoke-sbx',", "  title: '冒烟沙箱',",
+    "  ai: {", "    summary: '冒烟沙箱 AI 方法',", "    methods: {",
+    "      ping: {", "        description: '回显文本并写入设置',", "        params: { text: '要回显的文本' },",
+    "        returns: '回显结果',", "        handler: ({ args, ctx }) => { ctx.settings.set('aiPing', args.text); return `pong:${args.text}`; },",
+    "      },", "    },", "  },",
+    "  async setup(ctx) {",
     "    const out = { realm: window.parent !== window, origin: location.origin };",
     "    try { localStorage.setItem('a','1'); out.ls = 'LEAK'; } catch (e) { out.ls = 'blocked'; }",
     `    try { await import(${JSON.stringify(page.url + 'src/kernel/vfs.js')}); out.sysmod = 'LEAK'; } catch (e) { out.sysmod = 'blocked'; }`,
@@ -95,7 +100,14 @@ try {
     const f = document.querySelector('iframe.nova-sandbox');
     let rep = null; try { rep = JSON.parse(await vfs.read('/home/User/冒烟.json')); } catch (e) { rep = 'no-report'; }
     const { settings } = await import('/src/system/services/settings.js');
-    return { flagged, state: p && p.state, attr: f && f.getAttribute('sandbox'), rep, setting: settings.get('app.smoke-sbx.x') };
+    const { listAppFunctions, callAppFunction } = await import('/src/system/shell/aipanel/app-functions.js');
+    const aiList = await listAppFunctions('smoke-sbx');
+    const aiCall = await callAppFunction({ app: 'smoke-sbx', method: 'ping', args: { text: 'hi' } });
+    return {
+      flagged, state: p && p.state, attr: f && f.getAttribute('sandbox'), rep, setting: settings.get('app.smoke-sbx.x'),
+      aiListed: aiList.ok && aiList.summary.includes('ping(text)'), aiCall: aiCall.ok && aiCall.summary.includes('pong:hi'),
+      aiSetting: settings.get('app.smoke-sbx.aiPing'),
+    };
   `);
   check('沙箱：应用注册为沙箱形态（系统 realm 无 setup）', sbx.flagged === true);
   check('沙箱：启动后窗口内是 allow-scripts iframe', /allow-scripts/.test(String(sbx.attr)) && !/allow-same-origin/.test(String(sbx.attr)), sbx.attr);
@@ -106,6 +118,8 @@ try {
   check('沙箱：ctx.settings 落到 app.<id>. 命名空间', sbx.setting === 7);
   check('沙箱：ctx.win.setTitle 经 RPC 生效',
     (await page.evaluate('return [...document.querySelectorAll(".win-title")].map(t => t.textContent).includes("冒烟沙箱 OK")')) === true);
+  check('沙箱：AI 方法清单来自探针，app_call 经 guest 执行 handler',
+    sbx.aiListed === true && sbx.aiCall === true && sbx.aiSetting === 'hi', JSON.stringify(sbx));
 
   const gone = await page.evaluate(`
     const { processMgr } = await import('/src/kernel/process.js');
@@ -415,6 +429,77 @@ try {
     await new Promise(r => setTimeout(r, 300));
     return true;
   `);
+
+  /* AI 自动审批：开启后无需逐张点「执行」，自动执行工具 → 回传结果 → 续写 */
+  const autoApprove = await page.evaluate(`
+    const { aiPanel } = await import('/src/system/shell/aipanel.js');
+    const { ai } = await import('/src/system/services/ai.js');
+    const { settings } = await import('/src/system/services/settings.js');
+    const { vfs } = await import('/src/system/services/fs.js');
+    if (!aiPanel.root) aiPanel.init();
+    for (let i = 0; i < 60 && !aiPanel.autoBtn.textContent; i++) await new Promise(r => setTimeout(r, 50));
+    const prevAuto = settings.get('ai.agent.autoApprove', false);
+    const prevHistory = settings.get('ai.history', true);
+    const prevCur = aiPanel.cur;
+    const origChat = ai.chat;
+    settings.set('ai.agent.autoApprove', false);
+    const offText = aiPanel.autoBtn.textContent;
+    aiPanel.autoBtn.click();
+    const clickedOn = settings.get('ai.agent.autoApprove', false) === true;
+    const onText = aiPanel.autoBtn.textContent;
+    const path = '/home/User/自动审批-' + Date.now() + '.md';
+    const fence = String.fromCharCode(96).repeat(3);
+    const reply1 = '好的。\\n' + fence + 'nova-tool\\n' + JSON.stringify({ action: 'write_file', path, content: '自动审批通过' }) + '\\n' + fence;
+    const calls = [];
+    let n = 0;
+    ai.chat = async (payload) => {
+      calls.push(JSON.parse(JSON.stringify(payload)));
+      n++;
+      if (n === 1) return { text: reply1, model: 'mock-auto', inTokens: 10, outTokens: 5 };
+      return { text: '已写入，完成。', model: 'mock-auto', inTokens: 8, outTokens: 3 };
+    };
+    const sess = { id: 'auto-e2e-' + Date.now(), title: '自动审批测试', created: Date.now(), messages: [] };
+    let result = {};
+    try {
+      settings.set('ai.history', false);
+      aiPanel.sessions.unshift(sess);
+      aiPanel.cur = 0;
+      aiPanel.renderAll();
+      aiPanel._streamReply(sess, 0);
+      for (let i = 0; i < 200 && !(sess.messages.length >= 3 && !aiPanel._busy); i++) await new Promise(r => setTimeout(r, 50));
+      result = {
+        offText, clickedOn, onText,
+        chatCalls: calls.length,
+        messages: sess.messages.length,
+        toolResult: sess.messages[0]?.toolResults?.[0] || null,
+        file: await vfs.read(path).catch(() => null),
+        buttonsLeft: aiPanel.msgsEl.querySelectorAll('.ai-tool-btns button').length,
+        resultText: aiPanel.msgsEl.querySelector('.ai-tool-result')?.textContent || '',
+        sentBack: calls.some(arr => arr.some(m => typeof m.content === 'string' && m.content.includes('[工具执行结果]'))),
+        promptMentionsAuto: (calls[0]?.[0]?.content || '').includes('「AI 自动审批」已开启'),
+        idle: aiPanel._busy === false,
+      };
+    } finally {
+      ai.chat = origChat;
+      await vfs.rm(path, { toTrash: false }).catch(() => {});
+      aiPanel.sessions = aiPanel.sessions.filter(x => x !== sess);
+      aiPanel.cur = prevCur;
+      aiPanel._toolRun = null; aiPanel._autoRun = null;
+      settings.set('ai.agent.autoApprove', prevAuto);
+      settings.set('ai.history', prevHistory);
+      aiPanel.renderAll();
+    }
+    return result;
+  `);
+  check('AI 自动审批：面板头部按钮可切换开关，设置同步生效',
+    autoApprove.offText === '自动审批：关' && autoApprove.clickedOn === true && autoApprove.onText === '自动审批：开', JSON.stringify(autoApprove));
+  check('AI 自动审批：开启后无需点「执行」也能写入文件（确认卡没有按钮）',
+    autoApprove.chatCalls === 2 && autoApprove.messages === 3 && autoApprove.toolResult?.ok === true
+    && autoApprove.file === '自动审批通过' && autoApprove.buttonsLeft === 0 && autoApprove.idle === true,
+    JSON.stringify(autoApprove).slice(0, 500));
+  check('AI 自动审批：结果自动回传模型续写，系统提示声明自动审批已开启',
+    autoApprove.sentBack === true && autoApprove.promptMentionsAuto === true && autoApprove.resultText.includes('已写入'),
+    JSON.stringify(autoApprove).slice(0, 500));
 
   const frameOrigin = await page.evaluate(`
     const sib = location.origin.includes('127.0.0.1')

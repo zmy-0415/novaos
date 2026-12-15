@@ -21,6 +21,7 @@ export const streamMethods = {
     if (this.sessTxt) this.sessTxt.textContent = s?.title || '新会话';
     this.renderPills();
     this.renderMsgs();
+    this.renderAutoBtn();
     this.renderStatus();
   },
 
@@ -51,6 +52,8 @@ export const streamMethods = {
               : renderMarkdown(m.content, {
                 onTool: (call, o) => this.onToolRun(call, { ...o, msg: m }),
                 toolResults: m.toolResults,
+                autoApprove: Boolean(this._autoRun && this._autoRun.run === this._toolRun && this._toolRun.msg === m),
+                runningTool: this._toolRun?.msg === m ? this._toolRun.running : -1,
                 onSaveCode: (code, lang) => this.saveCodeAs(code, lang),
               })),
           m.meta ? el('div', { class: 'ai-meta', text: metaText(m.meta) }) : null,
@@ -62,6 +65,16 @@ export const streamMethods = {
 
   scrollBottom() { this.msgsEl.scrollTop = this.msgsEl.scrollHeight; },
 
+  /** 统一的「本轮进行中」状态：busy 时发送键变停止，状态条显示生成中 */
+  setGenerating(on) {
+    this._busy = Boolean(on);
+    if (this.sendBtn) {
+      this.sendBtn.innerHTML = this._busy ? icon('stop', 13) : icon('arrow-up', 15);
+      this.sendBtn.title = this._busy ? '停止' : '发送';
+    }
+    if (this.statusEl) this.renderStatus();
+  },
+
   /* 模型载荷：system（含工具协议）+ 截断后的历史（上下文只随所属消息携带） */
   buildPayload(s) {
     /* 工具协议每次按「当前登录用户的主目录 + 设置」现生成：写死的示例路径会在
@@ -70,6 +83,7 @@ export const streamMethods = {
       home: users.homeOf(),
       hostScope: settings.get('ai.agent.hostScope', false),
       project: s?.project || '',
+      autoApprove: settings.get('ai.agent.autoApprove', false) === true,
     });
     const desk = desktopContextLine(wm);
     const system = { role: 'system', content: `你是 NovaOS 内置助手。用与用户相同的语言回答，输出 Markdown；代码放在代码块中。\n${tools}${desk ? '\n' + desk : ''}` };
@@ -96,11 +110,11 @@ export const streamMethods = {
 
   /** 流式请求一轮回复；完成后解析 nova-tool 块进入工具流程 */
   _streamReply(s, round) {
-    this._busy = true;
     this._toolRun = null;   // 新一轮开始：上一轮未处理完的工具卡作废，避免跨轮误续写
+    this._autoRun = null;   // 新一轮接管；旧的 _autoRunTools finally 按对象身份判断，不会误清状态
     this._controller = new AbortController();
-    this.sendBtn.innerHTML = icon('stop', 13);
-    this.sendBtn.title = '停止';
+    const controller = this._controller;
+    this.setGenerating(true);
 
     const bubble = el('div', { class: 'ai-bubble streaming' });
     this.msgsEl.append(el('div', { class: 'ai-msg ai' }, bubble, el('div', { class: 'ai-meta', text: `${ai.active().name} · 生成中…` })));
@@ -134,15 +148,24 @@ export const streamMethods = {
       this.renderMsgs();   // 先重建消息流（会清空流式气泡），错误提示必须在其后追加，否则会被抹掉
       if (e?.code !== 'AI_ABORTED') this.renderError(e);
     }).finally(() => {
-      this._busy = false;
+      if (this._controller !== controller) return;   // 已被停止或新请求接管
       this._controller = null;
-      this.sendBtn.innerHTML = icon('arrow-up', 15);
-      this.sendBtn.title = '发送';
-      this.renderStatus();
+      if (this._autoRun) return;   // 自动审批正依次执行本轮工具：保持进行中，由 _autoRunTools 收尾
+      this.setGenerating(false);
     });
   },
 
-  stop() { this._controller?.abort(); },
+  stop() {
+    if (this._controller) { this._controller.abort(); return; }
+    const auto = this._autoRun;
+    if (!auto) return;
+    /* 自动审批执行中：不再自动跑余下工具；已完成的保留，未执行的卡片改回手动「执行 / 忽略」 */
+    auto.cancelled = true;
+    if (auto.run) auto.run.cancelled = true;
+    this._autoRun = null;
+    this.setGenerating(false);
+    this.renderMsgs();
+  },
 
   renderError(e) {
     const aborted = e?.code === 'AI_ABORTED';

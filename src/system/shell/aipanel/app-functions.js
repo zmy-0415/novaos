@@ -1,5 +1,6 @@
 /* AI 应用函数：发现每个应用声明的 ai.methods，并通过 app_call 调用。
- * 应用方法在各自 app.js 的静态 ai 字段（./ai.js）中声明，handler 接收当前窗口 DOM 辅助函数。
+ * 内置应用的 handler 在宿主 realm 执行（接收 DOM 辅助函数）；
+ * 沙箱用户应用的 handler 在 iframe 内执行（由 SandboxHost.callAiMethod 转交）。
  */
 import { registry } from '../../services/apps.js';
 import { wm } from '../../services/wm.js';
@@ -41,7 +42,7 @@ export async function listAppFunctions(appId = '') {
     const app = await resolveApp(id);
     if (!app) return { ok: false, summary: `未知应用：${id}。先 list_apps 查看应用 id。` };
     const ai = app.ai;
-    if (!ai?.methods || !Object.keys(ai.methods).length) return { ok: false, summary: `应用 ${id} 尚未声明 AI 方法（app.js 没有 ai 字段）。可先用 ui snapshot 或 get_state。` };
+    if (!ai?.methods || !Object.keys(ai.methods).length) return { ok: false, summary: `应用 ${id} 尚未声明 AI 方法（应用入口没有 ai 字段）。可先用 ui snapshot 或 get_state。` };
     return { ok: true, summary: detailText(app, ai) };
   }
   const metas = registry.list();
@@ -62,7 +63,7 @@ export async function listAppFunctions(appId = '') {
   const head = `应用 AI 方法目录（${declared} 个应用声明，共 ${methodCount} 个方法）。`;
   const help = '调用：app_call {"app":"应用id","method":"方法名","args":{...}}；查看参数：list_app_functions {"app":"应用id"}。';
   let out = `${head}\n${lines.join('\n')}\n${help}`;
-  if (skipped.length) out += `\n另有 ${skipped.length} 个沙箱/用户应用没有应用级 ai 方法（${skipped.join(', ')}）；仍可用 ui snapshot/click 操作。`;
+  if (skipped.length) out += `\n另有 ${skipped.length} 个应用没有应用级 ai 方法（${skipped.join(', ')}）；仍可用 ui snapshot/click 操作。`;
   if (out.length > 5600) out = out.slice(0, 5520).replace(/\n?[^\n]*$/, '') + '\n…（目录已截断；用 app 参数查看指定应用的完整用法）\n' + help;
   return { ok: true, summary: out };
 }
@@ -148,8 +149,9 @@ export async function callAppFunction(callArgs = {}) {
   const app = await resolveApp(appId);
   if (!app) return { ok: false, summary: `未知应用：${appId}` };
   const methods = app.ai?.methods || {};
-  const def = methods[method];
-  if (!def || typeof def.handler !== 'function') {
+  const def = Object.prototype.hasOwnProperty.call(methods, method) ? methods[method] : null;
+  const sandboxed = !!app._sandbox;
+  if (!def || (!sandboxed && typeof def.handler !== 'function')) {
     const names = Object.keys(methods);
     return { ok: false, summary: `应用 ${appId} 没有方法 ${method}。可用：${names.join(', ') || '（该应用尚未声明 AI 方法）'}。先 list_app_functions 查看参数。` };
   }
@@ -174,6 +176,17 @@ export async function callAppFunction(callArgs = {}) {
     for (const [k, v] of Object.entries(callArgs)) if (!['action', 'app', 'appId', 'method', 'fn', 'window', 'launchArgs', 'args'].includes(k)) args[k] = v;
   }
   const proc = processMgr.list?.().find(p => p.pid === win.pid) || null;
+  if (sandboxed) {
+    const box = proc?.sandbox;
+    if (!box || typeof box.callAiMethod !== 'function') {
+      return { ok: false, summary: `应用 ${appId} 的沙箱通道不可用，无法调用 ${method}。` };
+    }
+    try {
+      return normalizeResult(appId, method, await box.callAiMethod(method, args));
+    } catch (e) {
+      return { ok: false, summary: `应用方法 ${appId}.${method} 失败：${String(e?.message || e)}` };
+    }
+  }
   const env = createEnv(win, appId, proc, args);
   try { return normalizeResult(appId, method, await def.handler(env)); }
   catch (e) { return { ok: false, summary: `应用方法 ${appId}.${method} 失败：${String(e?.message || e)}` }; }

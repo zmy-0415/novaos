@@ -3,7 +3,7 @@
  * .napkg = zip(store) 档案，根目录含 app.json 清单 + main.js 入口（可多文件）。
  * 本服务负责：读档 → 解包 → 校验清单 → 用户确认 → 落盘到 /apps/<id>/ 。
  * 注册表（apps.js）监听 /apps 变化后自动扫描 app.json 并懒加载，无需重启。
- * 规范与文档：docs/应用打包与分发.md
+ * 规范与文档：docs/应用开发指南.md
  */
 import { vfs } from './fs.js';
 import { guessMime } from '../../kernel/vfs/model.js';

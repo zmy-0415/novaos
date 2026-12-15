@@ -1,0 +1,17 @@
+{
+  "id": "hello-external",
+  "title": "外部应用示例",
+  "version": "1.0.0",
+  "author": "NovaOS",
+  "description": "一个可打包为 .napkg 的外部应用示例：本地保存、设置记忆与按需通知。",
+  "icon": "🧪",
+  "color": "#7c5cff",
+  "entry": "main.js",
+  "permissions": ["notify"],
+  "window": {
+    "width": 560,
+    "height": 420,
+    "resizable": true,
+    "singleton": false
+  }
+}

@@ -2,7 +2,7 @@
  * 设计文档：docs/ai-design.md §11
  *
  * 模型在回复中输出 ```nova-tool 代码块（JSON），面板解析为动作卡：
- * 写文件/打开应用需用户点「执行」确认；读文件/列目录/搜索自动执行并把结果回传模型续写。
+ * 默认每张卡都要用户点「执行」确认；开启「AI 自动审批」后由面板自动顺次执行并回传模型续写。
  * 纯文本协议：不依赖服务商 tools API，任何 openai/anthropic 兼容模型都能用。
  * 本模块只有纯函数与常量，不持有状态，也不碰网络。
  */
@@ -85,18 +85,21 @@ export function toolPathAllowed(path, opts = {}) {
  * 工具协议提示词。home 用当前登录用户的真实主目录（不再是写死的 /home/User），
  * hostScope/project 决定要不要提 /mnt 与项目根——模型看到什么就用什么，别让它猜。
  */
-export function toolSystemPrompt({ home = '/home/<用户名>', hostScope = false, project = '' } = {}) {
+export function toolSystemPrompt({ home = '/home/<用户名>', hostScope = false, project = '', autoApprove = false } = {}) {
   const h = home || '/home/<用户名>';
   return [
     '你可以通过 nova-tool 代码块调用系统工具，帮用户真正完成任务（而不只是给文字建议）。',
     '格式：输出一个 ```nova-tool 代码块，内容为一个 JSON 对象，字段：action、以及该工具的参数。',
     `当前登录用户的主目录是 ${h}：写文件一律放在这个目录下，路径直接写 ${h}/…（不要照抄别人的用户名或任何示例路径）。`,
+    autoApprove
+      ? '「AI 自动审批」已开启：发出的工具调用会自动执行，不再逐张弹出确认卡，执行结果仍会回传给你。请只在完成用户请求所必需时调用工具。'
+      : '「AI 自动审批」未开启：每次工具调用都会先显示确认卡，由用户决定是否执行；不要假设用户已经同意。',
     hostScope
       ? '「Agent 项目模式」已开启：除主目录外，还可以读写 /mnt 下挂载的本机项目并执行命令。'
       : '「Agent 项目模式」未开启：/mnt 下的本机项目不可访问；确实需要时先提示用户去 设置 → AI 服务 开启。',
     project ? `当前项目根：${project}。` : '',
     '可用工具：',
-    `- write_file：{"action":"write_file","path":"${h}/文档/名字.md","content":"完整文件内容"} —— 创建/覆盖文件（写入前会向用户弹卡确认）。`,
+    `- write_file：{"action":"write_file","path":"${h}/文档/名字.md","content":"完整文件内容"} —— 创建/覆盖文件（${autoApprove ? '自动审批开启，直接写入' : '写入前会向用户弹卡确认'}）。`,
     `- read_file：{"action":"read_file","path":"${h}/文档/名字.md"} —— 读取文件内容。`,
     `- list_dir：{"action":"list_dir","path":"${h}"} —— 列目录。`,
     '- search：{"action":"search","query":"关键词"} —— 在主目录里搜索文件内容。',
@@ -113,8 +116,8 @@ export function toolSystemPrompt({ home = '/home/<用户名>', hostScope = false
     '- app_call：{"action":"app_call","app":"calculator","method":"press","args":{"key":"7"}} —— 调用应用自己的语义化 AI 方法（比逐控件点 ui 更稳更快）。省略 window 时使用该应用当前活动 / 最上层窗口，没有窗口时会自动打开应用。',
     '操作应用的顺序：优先 list_app_functions → app_call；应用方法没覆盖的界面操作用 ui snapshot（默认当前活动窗口）→ 找目标 ref → ui click/set_value/key → 再 snapshot 验证；窗口级动作（关闭/最大化/切桌面）用 window / workspace，不用点标题栏。open_app 会返回新窗口 id 并自动聚焦；open_file 会在代码工作台打开文件。',
     hostScope
-      ? `- exec：{"action":"exec","cmdline":"npm test"${project ? `,"cwd":"${project}"` : ''}} —— 在本机执行命令（每次执行都会向用户确认；输出会回传给你）。`
-      : '- exec：{"action":"exec","cmdline":"node --version"} —— 在本机执行命令（需要宿主桥接；每次执行都会向用户确认；输出会回传给你）。',
+      ? `- exec：{"action":"exec","cmdline":"npm test"${project ? `,"cwd":"${project}"` : ''}} —— 在本机执行命令（${autoApprove ? '自动审批开启，直接执行' : '每次执行都会向用户确认'}；输出会回传给你）。`
+      : `- exec：{"action":"exec","cmdline":"node --version"} —— 在本机执行命令（需要宿主桥接；${autoApprove ? '自动审批开启，直接执行' : '每次执行都会向用户确认'}；输出会回传给你）。`,
     '规则：仅当用户的请求确实需要操作系统（建文件/读文件/查文件/开应用/跑命令）时才用工具；写文件必须一次性给出完整内容，禁止让用户手动复制；JSON 里一律用双引号、不要注释和尾逗号，正文换行写成 \\n；不要问用户"路径是什么"，自己按上面的主目录拼；中文文件名可以放心用，不要因为一次失败就怀疑编码；工具失败时照返回的原因改参数重试一次，仍失败再向用户说明，不要臆测"桥接没接好/权限没开"；修 bug 的标准流程：read_file 看代码 → write_file 改 → exec 跑测试 → 根据输出继续修；一次回复最多 2 个工具块；收到 [工具执行结果] 后继续完成用户任务。',
   ].filter(Boolean).join('\n');
 }
@@ -218,4 +221,25 @@ export function parseToolCalls(text) {
     out.push({ action: call.action, args: call.args, raw: m[0] });
   }
   return out;
+}
+
+/**
+ * 消息里可执行的工具卡（序号与 renderMarkdown 给卡片分配的 index 一致）。
+ * 无效的 nova-tool 块也会占用一个序号，所以不能直接拿合法调用数组的下标当卡片序号。
+ */
+export function listToolCards(text) {
+  const parts = String(text ?? '').split('```');
+  const cards = [];
+  let index = 0;
+  for (let i = 1; i < parts.length; i += 2) {
+    const seg = parts[i];
+    const nl = seg.indexOf('\n');
+    const lang = (nl >= 0 ? seg.slice(0, nl) : seg).trim();
+    if (lang !== 'nova-tool') continue;
+    const code = (nl >= 0 ? seg.slice(nl + 1) : seg).replace(/\n$/, '');
+    const call = normalizeToolCall(parseToolJson(code));
+    if (call) cards.push({ index, call });
+    index++;
+  }
+  return cards;
 }
